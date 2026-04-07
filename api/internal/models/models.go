@@ -1,0 +1,125 @@
+package models
+
+import (
+	"time"
+)
+
+// Team represents a football team
+type Team struct {
+	ID        int64     `db:"id" json:"id"`
+	Name      string    `db:"name" json:"name"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+}
+
+// Player represents a team player
+type Player struct {
+	ID           int64      `db:"id" json:"id"`
+	TeamID       *int64     `db:"team_id" json:"team_id,omitempty"`
+	FirstName    string     `db:"first_name" json:"first_name"`
+	LastName     string     `db:"last_name" json:"last_name"`
+	Position     string     `db:"position" json:"position"`          // forward, midfielder, defender, goalkeeper
+	JerseyNumber *int       `db:"jersey_number" json:"jersey_number,omitempty"`
+	DateOfBirth  *time.Time `db:"date_of_birth" json:"date_of_birth,omitempty"`
+	CreatedAt    time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt    time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+// Match represents a football match
+type Match struct {
+	ID         int64     `db:"id" json:"id"`
+	HomeTeamID int64     `db:"home_team_id" json:"home_team_id"`
+	AwayTeamID int64     `db:"away_team_id" json:"away_team_id"`
+	MatchDate  time.Time `db:"match_date" json:"match_date"`
+	Season     string    `db:"season" json:"season"`
+	Status     string    `db:"status" json:"status"` // scheduled, in_progress, completed, cancelled
+	HomeScore  int       `db:"home_score" json:"home_score"`
+	AwayScore  int       `db:"away_score" json:"away_score"`
+	CreatedAt  time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt  time.Time `db:"updated_at" json:"updated_at"`
+}
+
+// MatchEvent represents an event during a match (goal, assist, card)
+type MatchEvent struct {
+	ID        int64     `db:"id" json:"id"`
+	MatchID   int64     `db:"match_id" json:"match_id"`
+	PlayerID  *int64    `db:"player_id" json:"player_id,omitempty"`
+	EventType string    `db:"event_type" json:"event_type"` // goal, assist, yellow_card, red_card
+	EventTime *int      `db:"event_time" json:"event_time,omitempty"` // minute of the match
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+}
+
+// MVPVote represents a vote for MVP of a match
+type MVPVote struct {
+	ID          int64     `db:"id" json:"id"`
+	MatchID     int64     `db:"match_id" json:"match_id"`
+	PlayerID    int64     `db:"player_id" json:"player_id"`
+	VoterUserID int64     `db:"voter_user_id" json:"voter_user_id"`
+	Points      int       `db:"points" json:"points"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+}
+
+// User represents an authenticated user
+type User struct {
+	ID         int64     `db:"id" json:"id"`
+	GoogleID   string    `db:"google_id" json:"-"`
+	Email      string    `db:"email" json:"email"`
+	Name       string    `db:"name" json:"name"`
+	PictureURL *string   `db:"picture_url" json:"picture_url,omitempty"`
+	CreatedAt  time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt  time.Time `db:"updated_at" json:"updated_at"`
+}
+
+// PlayerStats represents aggregated stats for a player in a season
+type PlayerStats struct {
+	PlayerID      int64  `db:"player_id" json:"player_id"`
+	FirstName     string `db:"first_name" json:"first_name"`
+	LastName      string `db:"last_name" json:"last_name"`
+	Position      string `db:"position" json:"position"`
+	Season        string `db:"season" json:"season"`
+	MatchesPlayed int    `db:"matches_played" json:"matches_played"`
+	Goals         int    `db:"goals" json:"goals"`
+	Assists       int    `db:"assists" json:"assists"`
+	YellowCards   int    `db:"yellow_cards" json:"yellow_cards"`
+	RedCards      int    `db:"red_cards" json:"red_cards"`
+	MVPPoints     int    `db:"mvp_points" json:"mvp_points"`
+}
+
+// Request/Response types
+
+type CreatePlayerRequest struct {
+	TeamID       *int64 `json:"team_id,omitempty"`
+	FirstName    string `json:"first_name" validate:"required"`
+	LastName     string `json:"last_name" validate:"required"`
+	Position     string `json:"position" validate:"required,oneof=forward midfielder defender goalkeeper"`
+	JerseyNumber *int   `json:"jersey_number,omitempty"`
+}
+
+type CreateMatchRequest struct {
+	HomeTeamID int64     `json:"home_team_id" validate:"required"`
+	AwayTeamID int64     `json:"away_team_id" validate:"required"`
+	MatchDate  time.Time `json:"match_date" validate:"required"`
+	Season     string    `json:"season" validate:"required"`
+}
+
+type CreateMatchEventRequest struct {
+	PlayerID  int64  `json:"player_id" validate:"required"`
+	EventType string `json:"event_type" validate:"required,oneof=goal assist yellow_card red_card"`
+	EventTime *int   `json:"event_time,omitempty"`
+}
+
+type SubmitMVPVoteRequest struct {
+	PlayerID int64 `json:"player_id" validate:"required"`
+}
+
+type PaginatedResponse struct {
+	Data       interface{} `json:"data"`
+	Pagination Pagination  `json:"pagination"`
+}
+
+type Pagination struct {
+	Page  int `json:"page"`
+	Limit int `json:"limit"`
+	Total int `json:"total"`
+	Pages int `json:"pages"`
+}

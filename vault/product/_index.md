@@ -9,7 +9,9 @@ last-updated: 2026-04-06
 # Product Overview
 
 ## Vision
-A beautiful, mobile-first stats tracker for amateur football teams. Start with match logging and player stats, grow into analytics and multi-team support.
+A beautiful, mobile-first stats tracker for amateur football teams. **Core promise**: Track ESPN-level statistics with minimal taps. Make stat tracking feel like checking social media, not doing admin work.
+
+**Positioning**: The stats specialist. Not another scheduling/communication tool competing with Spond and TeamSnap — a dedicated stats and MVP voting platform that integrates with existing workflows.
 
 ## Roles
 | Role | Permissions |
@@ -31,8 +33,37 @@ A beautiful, mobile-first stats tracker for amateur football teams. Start with m
 | Analytics Dashboard | 2 | not-started | — |
 | UI/UX Polish | 2 | not-started | — |
 
+## MVP Priorities (Phase 0)
+Must achieve <30 seconds per event entry during live matches:
+1. **Player management** — Quick CRUD, position/jersey tracking
+2. **Match logging** — Date, opponent, score, status
+3. **Event tracking** — Goals, assists, yellow/red cards with timestamps
+4. **Stats leaderboard** — Sortable by goals, assists, MVP votes
+5. **MVP voting** — Post-match, anonymous, irreversible, one vote per user
+6. **Dark purple theme** — Material Design 3, #121212 bg, #BB86FC accents
+7. **PWA offline support** — Cache roster, queue votes when offline
+
+## Competitive Advantages
+1. **Match-by-match MVP voting** (not just season-end like Club Vote Count)
+2. **Dark purple premium aesthetic** (not generic sports green/blue)
+3. **Stats-first focus** (not scheduling with stats bolted on like TeamSnap)
+4. **Free core forever** (freemium, not $15/month like TeamSnap)
+5. **Mobile-only PWA** (not desktop-adapted)
+
+## Key Product Insights
+- **Simplicity prevents abandonment**: TeamSnap criticized as "way too complicated"
+- **Social features drive retention**: Players checking stats motivates managers to track
+- **Free tier is mandatory**: 81% of clubs cite funding as major challenge
+- **Mobile-only reality**: Match-day tracking happens on phones with spotty cellular
+- **<30s per event**: Critical threshold for live match tracking
+
 ## Roadmap
-- [[roadmap|Full Roadmap]]
+- **Phase 0 (MVP)**: Player management, match logging, stats list, MVP voting
+- **Phase 1**: Advanced stats (clean sheets, cards per position), season filtering
+- **Phase 2**: AI match reports, social sharing, achievement badges
+- **Phase 3**: Multi-team support, premium tier, photo galleries
+
+Full details: [[roadmap|Roadmap]]
 
 ## Related Notes
 - [[../architecture/_index|Architecture]]

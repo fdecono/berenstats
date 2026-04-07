@@ -20,7 +20,34 @@ last-updated: 2026-04-06
 - [[operations/_index|Operations]] — Execution plan, handoffs, session logs
 
 ## Key Insights
-[Populated after /blueprint foundation]
+
+### Market Opportunity
+- 487M active football players globally (9.3% growth since 2022)
+- Stats tracking is underserved — competitors focus on scheduling/communication
+- MVP voting is a killer feature gap — only one competitor does season-end only
+- 81% of clubs cite funding challenges → free tier is mandatory
+
+### Product Strategy
+- Be the stats specialist, not another all-in-one tool
+- Mobile-first PWA with offline support (cellular networks during matches)
+- Match-by-match MVP voting (not just season-end like competitors)
+- <30s per event entry — simplicity prevents abandonment
+
+### Technical Foundation
+- JWT + refresh tokens for mobile-friendly auth
+- SSE for real-time updates (simpler than WebSockets)
+- Materialized views for fast stats aggregation
+- vite-plugin-pwa for offline-first PWA
+
+### Competitive Edge
+- Free core forever vs. TeamSnap $15/month
+- Stats-focused vs. Spond (scheduling only)
+- Match-by-match MVP voting vs. Club Vote Count (season-end only)
+- Dark purple premium aesthetic vs. generic sports blue/green
 
 ## Recent Research
-[Populated by /research runs — shows latest 5 entries]
+- 2026-04-06: [[../docs/foundation/PROJECT.md|Foundation blueprint]] — Market analysis, tech stack, UX patterns, competitors
+- 2026-04-06: [[../docs/foundation/market-analysis.md|Market analysis]] — 487M players, pricing models, team operations
+- 2026-04-06: [[../docs/foundation/competitors.md|Competitor analysis]] — TeamStats, Spond, TeamSnap, Tonsser positioning
+- 2026-04-06: [[../docs/foundation/tech-architecture.md|Tech architecture]] — JWT auth, SSE, materialized views, PWA patterns
+- 2026-04-06: [[../docs/foundation/ux-patterns.md|UX patterns]] — Bottom nav, dark mode, card UI, voting flows
