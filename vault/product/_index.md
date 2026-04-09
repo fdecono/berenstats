@@ -3,7 +3,7 @@ title: Product Overview
 type: index
 category: product
 status: not-started
-last-updated: 2026-04-06
+last-updated: 2026-04-08
 ---
 
 # Product Overview
@@ -24,7 +24,7 @@ A beautiful, mobile-first stats tracker for amateur football teams. **Core promi
 | Feature | Phase | Status | Spec |
 |---------|-------|--------|------|
 | Player Management | 0 | not-started | — |
-| Match Logging | 0 | not-started | — |
+| Match Logging | 0 | done | — |
 | Goals/Assists/Cards | 0 | not-started | — |
 | Player Stats List | 0 | not-started | — |
 | MVP Voting | 0 | not-started | — |

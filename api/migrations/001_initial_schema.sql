@@ -104,4 +104,4 @@ GROUP BY p.id, p.first_name, p.last_name, p.position, m.season;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_player_season_stats ON player_season_stats(player_id, season);
 
 -- Seed a default team for development
-INSERT INTO teams (name) VALUES ('My Team') ON CONFLICT DO NOTHING;
+INSERT INTO teams (name) VALUES ('Berenjeneitor') ON CONFLICT DO NOTHING;

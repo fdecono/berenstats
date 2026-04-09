@@ -2,8 +2,8 @@
 title: Design System
 type: index
 category: design
-status: not-started
-last-updated: 2026-04-06
+status: done
+last-updated: 2026-04-08
 ---
 
 # Design System
