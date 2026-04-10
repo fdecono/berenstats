@@ -2,15 +2,22 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/berenstats/api/internal/models"
 	"github.com/go-chi/chi/v5"
 )
 
-const playerCols = `id, team_id, first_name, last_name, jersey_number, created_at, updated_at`
+// defaultSeason returns "Apertura <currentYear>" as the fallback season
+func defaultSeason() string {
+	return fmt.Sprintf("Apertura %d", time.Now().Year())
+}
+
+const playerCols = `id, team_id, first_name, last_name, jersey_number, is_active, created_at, updated_at`
 
 // ListPlayers GET /api/players
 func (h *Handler) ListPlayers(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +123,11 @@ func (h *Handler) UpdatePlayer(w http.ResponseWriter, r *http.Request) {
 		args = append(args, *req.JerseyNumber)
 		idx++
 	}
+	if req.IsActive != nil {
+		sets = append(sets, "is_active = $"+strconv.Itoa(idx))
+		args = append(args, *req.IsActive)
+		idx++
+	}
 
 	if len(sets) == 1 {
 		h.Error(w, http.StatusBadRequest, "No fields to update")
@@ -164,18 +176,45 @@ func (h *Handler) GetPlayerStats(w http.ResponseWriter, r *http.Request) {
 
 	season := r.URL.Query().Get("season")
 	if season == "" {
-		season = "2026"
+		season = defaultSeason()
 	}
 
-	// Try the materialized view first; fall back to zeros if not yet refreshed
+	// Try the materialized view first
 	var stats models.PlayerStats
 	err = h.db.QueryRowx(
-		`SELECT player_id, first_name, last_name, season,
+		`SELECT player_id, first_name, last_name, is_active, season,
 		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points
 		 FROM player_season_stats WHERE player_id = $1 AND season = $2`, id, season,
 	).StructScan(&stats)
+
 	if err != nil {
-		// Return zeros — materialized view may not be refreshed yet
+		// Materialized view not refreshed yet — run live query
+		err = h.db.QueryRowx(`
+			SELECT
+			    p.id            AS player_id,
+			    p.first_name,
+			    p.last_name,
+			    p.is_active,
+			    $2              AS season,
+			    COUNT(DISTINCT CASE WHEN m.season = $2 THEN e.match_id END)              AS matches_played,
+			    COUNT(CASE WHEN e.event_type = 'goal'        AND m.season = $2 THEN 1 END) AS goals,
+			    COUNT(CASE WHEN e.event_type = 'assist'      AND m.season = $2 THEN 1 END) AS assists,
+			    COUNT(CASE WHEN e.event_type = 'yellow_card' AND m.season = $2 THEN 1 END) AS yellow_cards,
+			    COUNT(CASE WHEN e.event_type = 'red_card'    AND m.season = $2 THEN 1 END) AS red_cards,
+			    COUNT(DISTINCT CASE WHEN m2.season = $2 THEN mv.id END)                  AS mvp_points
+			FROM players p
+			LEFT JOIN match_events e  ON e.player_id = p.id
+			LEFT JOIN matches m       ON m.id = e.match_id
+			LEFT JOIN mvp_votes mv    ON mv.player_id = p.id
+			LEFT JOIN matches m2      ON m2.id = mv.match_id
+			WHERE p.id = $1
+			GROUP BY p.id, p.first_name, p.last_name, p.is_active`,
+			id, season,
+		).StructScan(&stats)
+	}
+
+	if err != nil {
+		// Player exists but no stats at all — return zeros
 		var player models.Player
 		if perr := h.db.QueryRowx("SELECT "+playerCols+" FROM players WHERE id = $1", id).StructScan(&player); perr != nil {
 			h.Error(w, http.StatusNotFound, "Player not found")
@@ -185,8 +224,75 @@ func (h *Handler) GetPlayerStats(w http.ResponseWriter, r *http.Request) {
 			PlayerID:  player.ID,
 			FirstName: player.FirstName,
 			LastName:  player.LastName,
+			IsActive:  player.IsActive,
 			Season:    season,
 		}
 	}
 	h.JSON(w, http.StatusOK, stats)
+}
+
+// GetLeaderboard GET /api/stats/leaderboard
+func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
+	season := r.URL.Query().Get("season")
+	if season == "" {
+		season = defaultSeason()
+	}
+
+	var stats []models.PlayerStats
+	err := h.db.Select(&stats,
+		`SELECT player_id, first_name, last_name, is_active, season,
+		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points
+		 FROM player_season_stats
+		 WHERE season = $1
+		 ORDER BY goals DESC, assists DESC, last_name ASC`, season,
+	)
+	// Fall back to live query when mat view errors OR returns no rows.
+	// The mat view only has rows for players who have events; this live query
+	// returns ALL players (even with zero stats) and does NOT depend on
+	// match_players, so stats appear even when no roster is set.
+	if err != nil || len(stats) == 0 {
+		rows, qerr := h.db.Queryx(`
+			SELECT
+			    p.id            AS player_id,
+			    p.first_name,
+			    p.last_name,
+			    p.is_active,
+			    $1              AS season,
+			    COUNT(DISTINCT CASE WHEN m.season = $1 THEN e.match_id END)              AS matches_played,
+			    COUNT(CASE WHEN e.event_type = 'goal'        AND m.season = $1 THEN 1 END) AS goals,
+			    COUNT(CASE WHEN e.event_type = 'assist'      AND m.season = $1 THEN 1 END) AS assists,
+			    COUNT(CASE WHEN e.event_type = 'yellow_card' AND m.season = $1 THEN 1 END) AS yellow_cards,
+			    COUNT(CASE WHEN e.event_type = 'red_card'    AND m.season = $1 THEN 1 END) AS red_cards,
+			    COUNT(DISTINCT CASE WHEN m2.season = $1 THEN mv.id END)                  AS mvp_points
+			FROM players p
+			LEFT JOIN match_events e  ON e.player_id = p.id
+			LEFT JOIN matches m       ON m.id = e.match_id
+			LEFT JOIN mvp_votes mv    ON mv.player_id = p.id
+			LEFT JOIN matches m2      ON m2.id = mv.match_id
+			WHERE p.team_id = $2
+			GROUP BY p.id, p.first_name, p.last_name, p.is_active
+			ORDER BY goals DESC, assists DESC, p.last_name ASC`,
+			season, defaultTeamID,
+		)
+		if qerr != nil {
+			h.Error(w, http.StatusInternalServerError, "Failed to fetch leaderboard")
+			return
+		}
+		defer rows.Close()
+		stats = []models.PlayerStats{}
+		for rows.Next() {
+			var s models.PlayerStats
+			if scanErr := rows.StructScan(&s); scanErr != nil {
+				continue
+			}
+			stats = append(stats, s)
+		}
+	}
+	if stats == nil {
+		stats = []models.PlayerStats{}
+	}
+	h.JSON(w, http.StatusOK, map[string]interface{}{
+		"data":   stats,
+		"season": season,
+	})
 }

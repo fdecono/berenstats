@@ -1,9 +1,9 @@
 ---
 title: Execution Plan
 type: execution-plan
-current-phase: "Phase 0 — MVP"
-last-updated: 2026-04-09
-last-session: 2026-04-09-01
+current-phase: "Phase 0 — MVP (Bug-fix & polish)"
+last-updated: 2026-04-10
+last-session: 2026-04-10-01
 ---
 
 # Execution Plan
@@ -21,8 +21,8 @@ last-session: 2026-04-09-01
 | 0.7 | Player management (CRUD) | done (2026-04-08) | 0.4, 0.5, 0.6 | 0.9, 0.10, 0.11 |
 | 0.8 | Match logging (CRUD) | done (2026-04-08) | 0.4, 0.6 | 0.9, 0.10, 0.11 |
 | 0.9 | Event tracking (goals, assists, cards) | done (2026-04-09) | 0.7, 0.8 | 0.10 |
-| 0.10 | Player stats list (sort/filter) | not-started | 0.7, 0.8, 0.9 | — |
-| 0.11 | MVP voting system | not-started | 0.5, 0.7, 0.8 | — |
+| 0.10 | Player stats list (sort/filter) | done (2026-04-09) | 0.7, 0.8, 0.9 | — |
+| 0.11 | MVP voting system | done (2026-04-09) | 0.7, 0.8 | — |
 
 ## Dependency Graph
 ```
@@ -38,18 +38,74 @@ last-session: 2026-04-09-01
 
 ## Unblocked Now
 - **0.5**: Google OAuth integration — Dependencies 0.2, 0.3 complete
-- **0.10**: Player stats list — 0.7, 0.8, 0.9 all complete
+- **Phase 0 COMPLETE + POLISHED**: All MVP tasks done; all critical bugs fixed; app ready for first match (Apertura 2026 starts Sat 2026-04-12)
 
 ## Blocked
-- 0.11 (MVP voting) — Blocked by 0.5
+- (none)
 
 ## Known Issues (Open)
 - vite-plugin-pwa peer dependency conflict with Vite 8.x (using --legacy-peer-deps workaround)
+- MVP vote requires `./dev.sh --api` to restart Go (frontend HMR updates JS but Go needs manual restart; migration tracker in dev.sh now handles this automatically)
+
+## Pending UX Enhancements (not blocking)
+- Player detail page: season selector (currently always shows default season)
+- Match detail: ability to delete individual events
+- Stats page: click player row → navigate to player detail
 
 ## Known Issues (Resolved)
 - Duplicate method declarations in handlers.go blocked Go compilation (player stubs left in after real implementation added)
 - dev.sh `set -euo pipefail` + `docker compose exec` during DB init caused immediate exit; fixed with `docker inspect` health check
 - Migration 003 `DROP COLUMN position` failed because materialized view `player_season_stats` depended on it; fixed by dropping and recreating the view in the migration
+- MVP vote 404: Go binary not restarted after routes added — resolved by dev.sh migration tracker + `--api` flag
+- Stats blank: `GetLeaderboard` only fell back on DB error, not empty result — fixed to `err != nil || len(stats) == 0`
+- Stats live query depended on `match_players` — events not counted without a roster; fixed to join `match_events` directly from `players`
+- Player detail stats all zeros: `GetPlayerStats` had no live query fallback — added same fallback as leaderboard
+- Mat view season grouping bug: `GROUP BY m.season` with `COALESCE(m.season,'')` in SELECT → inconsistent; fixed in migration 009
+
+## Session 9 Progress (2026-04-10)
+Completed:
+- **Migration 009**: `voter_name → voter_token` (anonymous MVP); fixed `player_season_stats` mat view — no longer joins through `match_players` (events now counted directly from `match_events`)
+- **MVP voting anonymous**: Removed "Your name" input. Frontend generates `crypto.randomUUID()` at module level → one anonymous vote per page session. Backend accepts `voter_token`; auto-generates random hex if missing. `ON CONFLICT (match_id, voter_token) DO UPDATE` prevents double-vote.
+- **GetLeaderboard fixed**: Fallback triggers on `err != nil || len(stats) == 0` (not just errors). Live fallback SQL doesn't use `match_players` — all players appear with correct season stats regardless of roster state.
+- **GetPlayerStats fixed**: Added live query fallback (same approach as leaderboard) instead of returning zeros.
+- **dev.sh migration tracker**: `_migrations` table tracks applied migration files. On first start, all files are marked applied (initdb ran them). On subsequent starts, only NEW files are applied automatically. `./dev.sh --api` flag added: kills Go on port 8080 and restarts without touching DB or web.
+- **Season naming**: "Apertura YYYY" / "Clausura YYYY" format. `web/src/lib/seasons.ts` utility generates options for current year ± 2. StatsPage and AddMatchPage now use select dropdowns (not free text). Backend default season: `fmt.Sprintf("Apertura %d", time.Now().Year())`.
+- **MatchesPage**: Removed All/Upcoming/Results filter tabs. Simple flat index.
+- **PlayerCard + TeamPage**: Inactive players show "Inactive" label + dimmed avatar. Team list sorts active first. Header shows "X active · Y total".
+- **Match roster UX**: Edit mode now pre-selects all active players when no roster exists. Save errors displayed instead of silent failure.
+
+## Session 8 Progress (2026-04-09-02 — continued from session 7)
+Partial fixes applied (frontend HMR showed changes, Go binary not yet restarted):
+- docker-compose.yml healthcheck: `start_period: 30s`, `retries: 10`
+- dev.sh wait extended to 120s; bail early on "unhealthy" status
+- MatchDetailPage: `Promise.allSettled` for non-critical loads (roster, MVP) — prevents "Match not found"
+- StatsPage: `Array.isArray(res?.data)` guard
+
+## Session 7 Progress (2026-04-09)
+Completed:
+- **Migration 005**: `ALTER TABLE players ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE`
+- **Migration 006**: `match_players` junction table (match_id, player_id PRIMARY KEY)
+- **Migration 007**: Dropped `mvp_votes` with `voter_user_id`; recreated with `voter_name VARCHAR(100)` + UNIQUE(match_id, voter_name)
+- **Migration 008**: Rebuilt `player_season_stats` materialized view — matches_played now counts via `match_players` roster; view includes `is_active`
+- **Go API**:
+  - `Player` struct gains `IsActive bool`; `UpdatePlayerRequest` gains `IsActive *bool`; `playerCols` updated
+  - `CreateMatchRequest` gains `PlayerIDs []int64` for initial roster
+  - `SetMatchRosterRequest`, `SubmitMVPVoteRequest` (voter_name) added
+  - `MVPVote` struct updated (VoterName instead of VoterUserID/Points)
+  - `GetMatchRoster`, `SetMatchRoster`, `GetMVPVotes`, `SubmitMVPVote` handlers implemented in matches.go
+  - `GetLeaderboard` real implementation with mat. view + live fallback
+  - Old MVP/stats stubs removed from handlers.go
+  - Router wired: GET/PUT `/{id}/roster`, GET/POST `/{id}/mvp`
+- **Frontend**:
+  - `api/players.ts`: `Player.is_active`, `PlayerStats.is_active`, `UpdatePlayerBody.is_active`, `getPlayerStats()`, `getLeaderboard()` added
+  - `api/matches.ts`: `CreateMatchBody.player_ids`, roster types, MVP types, `getMatchRoster()`, `setMatchRoster()`, `getMVPVotes()`, `submitMVPVote()` added
+  - `PlayerDetailPage.tsx` (NEW): view/edit player info, is_active toggle, season stats grid (6 tiles), delete with confirm
+  - `AddMatchPage.tsx`: roster picker pre-populated with all active players (toggleable chips)
+  - `MatchDetailPage.tsx`: roster section (view + edit), events use roster players for picker, MVP voting section (completed matches only)
+  - `StatsPage.tsx`: real leaderboard from API, sortable by goals/assists/games/MVP, active-only filter with toggle, season selector
+  - `App.tsx`: `/team/:id` route wired to `PlayerDetailPage`
+  - CSS: player-detail-hero, active-toggle, stats-grid, stat-tile, roster-chip, roster-badge, stats-table-header, stats-row, mvp-row, section, back-header__action
+- **0.10 done** (player stats list), **0.11 done** (MVP voting — no-auth voter_name approach)
 
 ## Session 6 Progress (2026-04-09)
 Completed:

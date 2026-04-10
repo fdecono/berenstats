@@ -12,7 +12,7 @@ export default function TeamPage() {
         <h1 className="page__title">Team</h1>
         {players.length > 0 && (
           <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-            {players.length} player{players.length !== 1 ? 's' : ''}
+            {players.filter(p => p.is_active).length} active · {players.length} total
           </span>
         )}
       </div>
@@ -45,7 +45,8 @@ export default function TeamPage() {
 
       {!loading && !error && players.length > 0 && (
         <div className="list">
-          {players.map((player) => (
+          {/* Active players first, then inactive */}
+          {[...players].sort((a, b) => Number(b.is_active) - Number(a.is_active)).map((player) => (
             <PlayerCard
               key={player.id}
               player={player}

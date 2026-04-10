@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/rand"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,7 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// defaultTeamID is the seeded "My Team" — ID 1.
+// defaultTeamID is the seeded "Berenjeneitor" team — ID 1.
 const defaultTeamID int64 = 1
 
 const matchCols = `id, home_team_id, away_team_id, opponent,
@@ -123,6 +125,16 @@ func (h *Handler) CreateMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Insert roster players if provided
+	if len(req.PlayerIDs) > 0 {
+		for _, pid := range req.PlayerIDs {
+			h.db.Exec(
+				`INSERT INTO match_players (match_id, player_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+				match.ID, pid,
+			)
+		}
+	}
+
 	h.JSON(w, http.StatusCreated, match)
 }
 
@@ -169,6 +181,11 @@ func (h *Handler) UpdateMatch(w http.ResponseWriter, r *http.Request) {
 		sets = append(sets, "status = $"+strconv.Itoa(idx))
 		args = append(args, *req.Status)
 		idx++
+
+		// On complete: refresh materialized view
+		if *req.Status == "completed" {
+			defer h.db.Exec(`REFRESH MATERIALIZED VIEW CONCURRENTLY player_season_stats`)
+		}
 	}
 	if req.HomeScore != nil {
 		sets = append(sets, "home_score = $"+strconv.Itoa(idx))
@@ -274,5 +291,166 @@ func (h *Handler) CreateMatchEvent(w http.ResponseWriter, r *http.Request) {
 		h.Error(w, http.StatusInternalServerError, "Failed to create event: "+err.Error())
 		return
 	}
+
+	// Refresh stats view so leaderboard updates immediately
+	defer h.db.Exec(`REFRESH MATERIALIZED VIEW CONCURRENTLY player_season_stats`)
+
 	h.JSON(w, http.StatusCreated, event)
+}
+
+// GetMatchRoster GET /api/matches/{id}/roster
+func (h *Handler) GetMatchRoster(w http.ResponseWriter, r *http.Request) {
+	matchID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid match ID")
+		return
+	}
+
+	var players []models.Player
+	if err := h.db.Select(&players,
+		`SELECT p.id, p.team_id, p.first_name, p.last_name, p.jersey_number, p.is_active, p.created_at, p.updated_at
+		 FROM players p
+		 JOIN match_players mp ON mp.player_id = p.id
+		 WHERE mp.match_id = $1
+		 ORDER BY p.last_name ASC, p.first_name ASC`,
+		matchID,
+	); err != nil {
+		h.Error(w, http.StatusInternalServerError, "Failed to fetch roster")
+		return
+	}
+	if players == nil {
+		players = []models.Player{}
+	}
+	h.JSON(w, http.StatusOK, map[string]interface{}{"match_id": matchID, "players": players})
+}
+
+// SetMatchRoster PUT /api/matches/{id}/roster
+func (h *Handler) SetMatchRoster(w http.ResponseWriter, r *http.Request) {
+	matchID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid match ID")
+		return
+	}
+
+	var req models.SetMatchRosterRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid JSON")
+		return
+	}
+
+	// Delete existing roster then insert new one in a transaction
+	tx, err := h.db.Beginx()
+	if err != nil {
+		h.Error(w, http.StatusInternalServerError, "Failed to start transaction")
+		return
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec("DELETE FROM match_players WHERE match_id = $1", matchID); err != nil {
+		h.Error(w, http.StatusInternalServerError, "Failed to clear roster")
+		return
+	}
+	for _, pid := range req.PlayerIDs {
+		if _, err := tx.Exec(
+			`INSERT INTO match_players (match_id, player_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+			matchID, pid,
+		); err != nil {
+			h.Error(w, http.StatusInternalServerError, "Failed to set roster")
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		h.Error(w, http.StatusInternalServerError, "Failed to commit roster")
+		return
+	}
+
+	// Return updated roster
+	var players []models.Player
+	h.db.Select(&players,
+		`SELECT p.id, p.team_id, p.first_name, p.last_name, p.jersey_number, p.is_active, p.created_at, p.updated_at
+		 FROM players p
+		 JOIN match_players mp ON mp.player_id = p.id
+		 WHERE mp.match_id = $1
+		 ORDER BY p.last_name ASC, p.first_name ASC`,
+		matchID,
+	)
+	if players == nil {
+		players = []models.Player{}
+	}
+	h.JSON(w, http.StatusOK, map[string]interface{}{"match_id": matchID, "players": players})
+}
+
+// GetMVPVotes GET /api/matches/{id}/mvp
+func (h *Handler) GetMVPVotes(w http.ResponseWriter, r *http.Request) {
+	matchID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid match ID")
+		return
+	}
+
+	type VoteTally struct {
+		PlayerID  int64  `db:"player_id" json:"player_id"`
+		FirstName string `db:"first_name" json:"first_name"`
+		LastName  string `db:"last_name" json:"last_name"`
+		Votes     int    `db:"votes" json:"votes"`
+	}
+
+	var tally []VoteTally
+	if err := h.db.Select(&tally,
+		`SELECT v.player_id, p.first_name, p.last_name, COUNT(*) AS votes
+		 FROM mvp_votes v
+		 JOIN players p ON p.id = v.player_id
+		 WHERE v.match_id = $1
+		 GROUP BY v.player_id, p.first_name, p.last_name
+		 ORDER BY votes DESC`, matchID,
+	); err != nil {
+		tally = []VoteTally{}
+	}
+
+	var totalVotes int
+	h.db.QueryRowx("SELECT COUNT(*) FROM mvp_votes WHERE match_id = $1", matchID).Scan(&totalVotes)
+
+	h.JSON(w, http.StatusOK, map[string]interface{}{
+		"match_id":    matchID,
+		"tally":       tally,
+		"total_votes": totalVotes,
+	})
+}
+
+// SubmitMVPVote POST /api/matches/{id}/mvp
+func (h *Handler) SubmitMVPVote(w http.ResponseWriter, r *http.Request) {
+	matchID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid match ID")
+		return
+	}
+
+	var req models.SubmitMVPVoteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid JSON")
+		return
+	}
+	if req.PlayerID == 0 {
+		h.Error(w, http.StatusBadRequest, "player_id is required")
+		return
+	}
+	// If no voter token provided, generate a random one (fully anonymous vote)
+	voterToken := strings.TrimSpace(req.VoterToken)
+	if voterToken == "" {
+		voterToken = fmt.Sprintf("%x", rand.Int63())
+	}
+
+	var vote models.MVPVote
+	err = h.db.QueryRowx(
+		`INSERT INTO mvp_votes (match_id, player_id, voter_token)
+		 VALUES ($1, $2, $3)
+		 ON CONFLICT (match_id, voter_token) DO UPDATE SET player_id = EXCLUDED.player_id
+		 RETURNING id, match_id, player_id, voter_token, created_at`,
+		matchID, req.PlayerID, voterToken,
+	).StructScan(&vote)
+	if err != nil {
+		h.Error(w, http.StatusInternalServerError, "Failed to submit vote: "+err.Error())
+		return
+	}
+	h.JSON(w, http.StatusOK, vote)
 }

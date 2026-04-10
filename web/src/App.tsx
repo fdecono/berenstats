@@ -6,6 +6,7 @@ import AddMatchPage from './pages/AddMatchPage'
 import MatchDetailPage from './pages/MatchDetailPage'
 import TeamPage from './pages/TeamPage'
 import AddPlayerPage from './pages/AddPlayerPage'
+import PlayerDetailPage from './pages/PlayerDetailPage'
 import ProfilePage from './pages/ProfilePage'
 import './styles/components.css'
 import './styles/layout.css'
@@ -24,6 +25,7 @@ export default function App() {
           {/* Team */}
           <Route path="/team" element={<TeamPage />} />
           <Route path="/team/new" element={<AddPlayerPage />} />
+          <Route path="/team/:id" element={<PlayerDetailPage />} />
           {/* Profile */}
           <Route path="/profile" element={<ProfilePage />} />
         </Route>

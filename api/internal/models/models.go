@@ -19,6 +19,7 @@ type Player struct {
 	FirstName    string     `db:"first_name" json:"first_name"`
 	LastName     string     `db:"last_name" json:"last_name"`
 	JerseyNumber *int       `db:"jersey_number" json:"jersey_number,omitempty"`
+	IsActive     bool       `db:"is_active" json:"is_active"`
 	DateOfBirth  *time.Time `db:"date_of_birth" json:"date_of_birth,omitempty"`
 	CreatedAt    time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt    time.Time  `db:"updated_at" json:"updated_at"`
@@ -39,12 +40,18 @@ type Match struct {
 	UpdatedAt  time.Time `db:"updated_at" json:"updated_at"`
 }
 
+// MatchPlayer represents a player in a match roster
+type MatchPlayer struct {
+	MatchID  int64 `db:"match_id" json:"match_id"`
+	PlayerID int64 `db:"player_id" json:"player_id"`
+}
+
 // MatchEvent represents an event during a match (goal, assist, card)
 type MatchEvent struct {
 	ID          int64     `db:"id" json:"id"`
 	MatchID     int64     `db:"match_id" json:"match_id"`
 	PlayerID    *int64    `db:"player_id" json:"player_id,omitempty"`
-	EventType   string    `db:"event_type" json:"event_type"`     // goal, assist, yellow_card, red_card
+	EventType   string    `db:"event_type" json:"event_type"`           // goal, assist, yellow_card, red_card
 	EventTime   *int      `db:"event_time" json:"event_time,omitempty"` // minute of the match
 	GoalEventID *int64    `db:"goal_event_id" json:"goal_event_id,omitempty"` // assist → parent goal
 	CreatedAt   time.Time `db:"created_at" json:"created_at"`
@@ -55,8 +62,7 @@ type MVPVote struct {
 	ID          int64     `db:"id" json:"id"`
 	MatchID     int64     `db:"match_id" json:"match_id"`
 	PlayerID    int64     `db:"player_id" json:"player_id"`
-	VoterUserID int64     `db:"voter_user_id" json:"voter_user_id"`
-	Points      int       `db:"points" json:"points"`
+	VoterToken  string    `db:"voter_token" json:"voter_token"`
 	CreatedAt   time.Time `db:"created_at" json:"created_at"`
 }
 
@@ -76,6 +82,7 @@ type PlayerStats struct {
 	PlayerID      int64  `db:"player_id" json:"player_id"`
 	FirstName     string `db:"first_name" json:"first_name"`
 	LastName      string `db:"last_name" json:"last_name"`
+	IsActive      bool   `db:"is_active" json:"is_active"`
 	Season        string `db:"season" json:"season"`
 	MatchesPlayed int    `db:"matches_played" json:"matches_played"`
 	Goals         int    `db:"goals" json:"goals"`
@@ -97,12 +104,14 @@ type UpdatePlayerRequest struct {
 	FirstName    *string `json:"first_name,omitempty"`
 	LastName     *string `json:"last_name,omitempty"`
 	JerseyNumber *int    `json:"jersey_number,omitempty"`
+	IsActive     *bool   `json:"is_active,omitempty"`
 }
 
 type CreateMatchRequest struct {
-	Opponent  string `json:"opponent"`
-	MatchDate string `json:"match_date"` // ISO 8601
-	Season    string `json:"season"`
+	Opponent   string  `json:"opponent"`
+	MatchDate  string  `json:"match_date"` // ISO 8601
+	Season     string  `json:"season"`
+	PlayerIDs  []int64 `json:"player_ids,omitempty"` // initial roster
 }
 
 type UpdateMatchRequest struct {
@@ -118,8 +127,13 @@ type CreateMatchEventRequest struct {
 	GoalEventID *int64 `json:"goal_event_id,omitempty"` // required when event_type == "assist"
 }
 
+type SetMatchRosterRequest struct {
+	PlayerIDs []int64 `json:"player_ids"`
+}
+
 type SubmitMVPVoteRequest struct {
-	PlayerID int64 `json:"player_id"`
+	PlayerID   int64  `json:"player_id"`
+	VoterToken string `json:"voter_token"` // client-generated UUID; anonymous
 }
 
 type PaginatedResponse struct {

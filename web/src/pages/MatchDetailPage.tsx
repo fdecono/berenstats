@@ -1,7 +1,13 @@
+// Anonymous voter token — one per page session, no name required
+const VOTER_TOKEN = crypto.randomUUID()
+
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { getMatch, getMatchEvents, updateMatch, deleteMatch, createMatchEvent } from '../api/matches'
-import type { Match, MatchEvent } from '../api/matches'
+import {
+  getMatch, getMatchEvents, updateMatch, deleteMatch, createMatchEvent,
+  getMatchRoster, setMatchRoster, getMVPVotes, submitMVPVote,
+} from '../api/matches'
+import type { Match, MatchEvent, MVPVotesResponse } from '../api/matches'
 import { listPlayers } from '../api/players'
 import type { Player } from '../api/players'
 import Badge from '../components/Badge'
@@ -54,18 +60,20 @@ export default function MatchDetailPage() {
   const navigate = useNavigate()
   const matchId = Number(id)
 
-  // Match & events
-  const [match, setMatch]   = useState<Match | null>(null)
-  const [events, setEvents] = useState<MatchEvent[]>([])
-  const [players, setPlayers] = useState<Player[]>([])
+  // Core data
+  const [match, setMatch]     = useState<Match | null>(null)
+  const [events, setEvents]   = useState<MatchEvent[]>([])
+  const [roster, setRoster]   = useState<Player[]>([])      // match roster (playing)
+  const [allPlayers, setAllPlayers] = useState<Player[]>([]) // for roster editing
+  const [mvpData, setMvpData] = useState<MVPVotesResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError]   = useState<string | null>(null)
+  const [error, setError]     = useState<string | null>(null)
 
   // Score editing
   const [editingScore, setEditingScore] = useState(false)
-  const [homeScore, setHomeScore] = useState(0)
-  const [awayScore, setAwayScore] = useState(0)
-  const [savingScore, setSavingScore] = useState(false)
+  const [homeScore, setHomeScore]       = useState(0)
+  const [awayScore, setAwayScore]       = useState(0)
+  const [savingScore, setSavingScore]   = useState(false)
 
   // Event panel
   const [panelOpen, setPanelOpen]           = useState(false)
@@ -77,25 +85,60 @@ export default function MatchDetailPage() {
   const [savingEvent, setSavingEvent]       = useState(false)
   const [eventError, setEventError]         = useState<string | null>(null)
 
+  // Roster editing
+  const [editingRoster, setEditingRoster]       = useState(false)
+  const [rosterSelectedIds, setRosterSelectedIds] = useState<Set<number>>(new Set())
+  const [savingRoster, setSavingRoster]           = useState(false)
+  const [rosterError, setRosterError]             = useState<string | null>(null)
+
+  // MVP voting
+  const [mvpPanelOpen, setMvpPanelOpen]   = useState(false)
+  const [mvpPlayerId, setMvpPlayerId]     = useState<number | ''>('')
+  const [submittingMvp, setSubmittingMvp] = useState(false)
+  const [mvpError, setMvpError]           = useState<string | null>(null)
+
   const loadEvents = useCallback(async () => {
     const resp = await getMatchEvents(matchId)
     setEvents(resp.events)
+  }, [matchId])
+
+  const loadMvp = useCallback(async () => {
+    try {
+      const data = await getMVPVotes(matchId)
+      setMvpData(data)
+    } catch { /* non-critical */ }
   }, [matchId])
 
   useEffect(() => {
     async function load() {
       setLoading(true); setError(null)
       try {
-        const [m, evResp, pResp] = await Promise.all([
+        // Critical: match + events must succeed
+        const [m, evResp] = await Promise.all([
           getMatch(matchId),
           getMatchEvents(matchId),
-          listPlayers(),
         ])
         setMatch(m)
         setHomeScore(m.home_score)
         setAwayScore(m.away_score)
         setEvents(evResp.events)
-        setPlayers(pResp.data)
+
+        // Non-critical: roster + players + MVP (best-effort)
+        const [rosterResult, allResult] = await Promise.allSettled([
+          getMatchRoster(matchId),
+          listPlayers(),
+        ])
+        if (rosterResult.status === 'fulfilled') {
+          setRoster(rosterResult.value.players)
+          setRosterSelectedIds(new Set(rosterResult.value.players.map(p => p.id)))
+        }
+        if (allResult.status === 'fulfilled') {
+          setAllPlayers(allResult.value.data)
+        }
+
+        if (m.status === 'completed') {
+          getMVPVotes(matchId).then(setMvpData).catch(() => {})
+        }
       } catch { setError('Match not found') }
       finally  { setLoading(false) }
     }
@@ -109,7 +152,10 @@ export default function MatchDetailPage() {
     setSavingScore(true)
     try {
       const updated = await updateMatch(matchId, { status: 'completed', home_score: homeScore, away_score: awayScore })
-      setMatch(updated); setEditingScore(false)
+      setMatch(updated)
+      setEditingScore(false)
+      // Load MVP data now that match is complete
+      loadMvp()
     } finally { setSavingScore(false) }
   }
 
@@ -119,6 +165,31 @@ export default function MatchDetailPage() {
     if (!confirm('Delete this match? This cannot be undone.')) return
     await deleteMatch(matchId)
     navigate('/matches', { replace: true })
+  }
+
+  // ---- Roster editing ----
+
+  function toggleRosterPlayer(id: number) {
+    setRosterSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  async function handleSaveRoster() {
+    setRosterError(null)
+    setSavingRoster(true)
+    try {
+      const resp = await setMatchRoster(matchId, Array.from(rosterSelectedIds))
+      setRoster(resp.players)
+      setEditingRoster(false)
+    } catch (err) {
+      setRosterError(err instanceof Error ? err.message : 'Failed to save roster')
+    } finally {
+      setSavingRoster(false)
+    }
   }
 
   // ---- Event panel ----
@@ -133,9 +204,7 @@ export default function MatchDetailPage() {
     setPanelOpen(true)
   }
 
-  function closePanel() {
-    setPanelOpen(false)
-  }
+  function closePanel() { setPanelOpen(false) }
 
   function handleTypeChange(t: EventTypeOption) {
     setEventType(t)
@@ -152,14 +221,12 @@ export default function MatchDetailPage() {
     try {
       const minute = eventMinute ? Number(eventMinute) : undefined
 
-      // Create main event (goal or card)
       const createdEvent = await createMatchEvent(matchId, {
         player_id:  Number(goalPlayerId),
         event_type: eventType,
         event_time: minute,
       })
 
-      // If goal + assist player chosen, create assist linked to goal
       if (eventType === 'goal' && addAssist && assistPlayerId) {
         await createMatchEvent(matchId, {
           player_id:    Number(assistPlayerId),
@@ -178,15 +245,33 @@ export default function MatchDetailPage() {
     }
   }
 
-  // ---- Event display helpers ----
+  // ---- MVP voting ----
 
-  const playerMap = new Map(players.map(p => [p.id, `${p.first_name} ${p.last_name}`]))
-  function getPlayerName(pid: number | null) {
-    if (pid == null) return 'Unknown'
-    return playerMap.get(pid) ?? `Player #${pid}`
+  async function handleSubmitMvp() {
+    if (!mvpPlayerId) { setMvpError('Select a player'); return }
+    setMvpError(null)
+    setSubmittingMvp(true)
+    try {
+      await submitMVPVote(matchId, { voter_token: VOTER_TOKEN, player_id: Number(mvpPlayerId) })
+      await loadMvp()
+      setMvpPanelOpen(false)
+      setMvpPlayerId('')
+    } catch (err) {
+      setMvpError(err instanceof Error ? err.message : 'Failed to submit vote')
+    } finally {
+      setSubmittingMvp(false)
+    }
   }
 
-  // Separate assists (they hang under their goal) from top-level events
+  // ---- Display helpers ----
+
+  const allPlayerMap = new Map(allPlayers.map(p => [p.id, `${p.first_name} ${p.last_name}`]))
+  function getPlayerName(pid: number | null) {
+    if (pid == null) return 'Unknown'
+    return allPlayerMap.get(pid) ?? `Player #${pid}`
+  }
+
+  // Event grouping
   const assistsByGoal = new Map<number, MatchEvent[]>()
   const topLevelEvents: MatchEvent[] = []
   for (const ev of events) {
@@ -198,6 +283,9 @@ export default function MatchDetailPage() {
       topLevelEvents.push(ev)
     }
   }
+
+  // The players available in the event picker = match roster (or all if no roster)
+  const eventPlayers = roster.length > 0 ? roster : allPlayers
 
   // ---- Loading / error states ----
 
@@ -231,8 +319,6 @@ export default function MatchDetailPage() {
       style={{ width: 52, textAlign: 'center', fontSize: 'var(--text-2xl)', fontWeight: 'var(--font-bold)', background: 'var(--color-bg-elevated-2)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)', padding: '4px 8px' }}
     />
   )
-
-  // ---- Render ----
 
   return (
     <div className="page">
@@ -283,6 +369,84 @@ export default function MatchDetailPage() {
         </div>
       )}
 
+      {/* Roster */}
+      <div className="section" style={{ padding: '0 var(--space-4)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h2 className="section__title" style={{ marginBottom: 0 }}>
+            Roster <span style={{ fontWeight: 'normal', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>({roster.length})</span>
+          </h2>
+          <button
+            className="btn btn--ghost btn--sm"
+            style={{ fontSize: 'var(--text-xs)', padding: '4px 8px' }}
+            onClick={() => {
+              setRosterError(null)
+              if (editingRoster) {
+                setEditingRoster(false)
+              } else {
+                // If no roster set yet, pre-select all active players
+                if (roster.length === 0 && allPlayers.length > 0) {
+                  setRosterSelectedIds(new Set(allPlayers.filter(p => p.is_active).map(p => p.id)))
+                } else {
+                  setRosterSelectedIds(new Set(roster.map(p => p.id)))
+                }
+                setEditingRoster(true)
+              }
+            }}
+          >
+            {editingRoster ? 'Cancel' : 'Edit'}
+          </button>
+        </div>
+
+        {editingRoster ? (
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <div className="roster-picker__grid">
+              {allPlayers.map(p => {
+                const selected = rosterSelectedIds.has(p.id)
+                const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`roster-chip${selected ? ' roster-chip--selected' : ''}`}
+                    onClick={() => toggleRosterPlayer(p.id)}
+                    aria-pressed={selected}
+                  >
+                    <span className="roster-chip__avatar">{initials}</span>
+                    <span className="roster-chip__name">{p.first_name} {p.last_name}</span>
+                    {p.jersey_number != null && <span className="roster-chip__jersey">#{p.jersey_number}</span>}
+                  </button>
+                )
+              })}
+            </div>
+            {rosterError && (
+              <p className="input-field__message input-field__message--error" role="alert" style={{ marginTop: 'var(--space-2)' }}>
+                {rosterError}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+              <Button size="sm" loading={savingRoster} onClick={handleSaveRoster}>Save roster</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setEditingRoster(false); setRosterError(null) }}>Cancel</Button>
+            </div>
+          </div>
+        ) : roster.length === 0 ? (
+          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
+            No players in roster. Tap Edit to add players.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+            {roster.map(p => {
+              const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
+              return (
+                <div key={p.id} className="roster-badge">
+                  <span className="roster-badge__avatar">{initials}</span>
+                  <span className="roster-badge__name">{p.first_name} {p.last_name}</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Events */}
       <div className="section" style={{ padding: '0 var(--space-4)' }}>
         <h2 className="section__title">Events</h2>
@@ -308,7 +472,6 @@ export default function MatchDetailPage() {
                   </span>
                 </div>
 
-                {/* Assists linked to this goal */}
                 {assistsByGoal.get(ev.id)?.map((assist) => (
                   <div key={assist.id} className="event-item event-item--assist">
                     <span className="event-item__icon event-item__icon--assist" style={{ marginLeft: 'calc(32px + var(--space-3))' }}>
@@ -323,8 +486,7 @@ export default function MatchDetailPage() {
           </div>
         )}
 
-        {/* Add event button */}
-        {players.length > 0 && (
+        {eventPlayers.length > 0 && (
           <button className="add-event-btn" onClick={openPanel} aria-label="Add match event">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
@@ -333,12 +495,47 @@ export default function MatchDetailPage() {
           </button>
         )}
 
-        {players.length === 0 && (
+        {allPlayers.length === 0 && (
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
             Add players to your team first to log events.
           </p>
         )}
       </div>
+
+      {/* MVP voting — only show for completed matches */}
+      {match.status === 'completed' && (
+        <div className="section" style={{ padding: '0 var(--space-4)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 className="section__title" style={{ marginBottom: 0 }}>⭐ MVP</h2>
+            <button
+              className="btn btn--ghost btn--sm"
+              style={{ fontSize: 'var(--text-xs)', padding: '4px 8px' }}
+              onClick={() => { setMvpPanelOpen(true); setMvpError(null) }}
+            >
+              Vote
+            </button>
+          </div>
+
+          {mvpData && mvpData.tally.length > 0 ? (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              {mvpData.tally.map((t, i) => (
+                <div key={t.player_id} className="mvp-row">
+                  <span className="mvp-row__rank">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`}</span>
+                  <span className="mvp-row__name">{t.first_name} {t.last_name}</span>
+                  <span className="mvp-row__votes">{t.votes} vote{t.votes !== 1 ? 's' : ''}</span>
+                </div>
+              ))}
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
+                {mvpData.total_votes} vote{mvpData.total_votes !== 1 ? 's' : ''} total
+              </p>
+            </div>
+          ) : (
+            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
+              No votes yet. Be the first!
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Danger zone */}
       <div style={{ padding: '0 var(--space-4) var(--space-4)' }}>
@@ -352,7 +549,6 @@ export default function MatchDetailPage() {
           <div className="event-panel" role="dialog" aria-modal="true" aria-label="Add match event">
             <h2 className="event-panel__title">Add Event</h2>
 
-            {/* Type selector */}
             <div className="event-type-toggle" role="group" aria-label="Event type">
               {EVENT_TYPE_OPTIONS.map(({ type, icon, label: lbl }) => (
                 <button
@@ -366,7 +562,6 @@ export default function MatchDetailPage() {
               ))}
             </div>
 
-            {/* Player select */}
             <div className="input-field">
               <span className="input-field__label">Player</span>
               <select
@@ -375,13 +570,12 @@ export default function MatchDetailPage() {
                 onChange={(e) => setGoalPlayerId(e.target.value ? Number(e.target.value) : '')}
               >
                 <option value="">Select player…</option>
-                {players.map((p) => (
+                {eventPlayers.map((p) => (
                   <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>
                 ))}
               </select>
             </div>
 
-            {/* Minute */}
             <div className="input-field">
               <span className="input-field__label">Minute (optional)</span>
               <input
@@ -395,7 +589,6 @@ export default function MatchDetailPage() {
               />
             </div>
 
-            {/* Assist toggle — only for goals */}
             {eventType === 'goal' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 <label className="assist-toggle">
@@ -419,7 +612,7 @@ export default function MatchDetailPage() {
                       onChange={(e) => setAssistPlayerId(e.target.value ? Number(e.target.value) : '')}
                     >
                       <option value="">Select player…</option>
-                      {players
+                      {eventPlayers
                         .filter((p) => p.id !== Number(goalPlayerId))
                         .map((p) => (
                           <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>
@@ -437,6 +630,39 @@ export default function MatchDetailPage() {
             <div className="form__actions" style={{ paddingTop: 0 }}>
               <Button fullWidth loading={savingEvent} onClick={handleSaveEvent}>Save Event</Button>
               <Button variant="ghost" fullWidth onClick={closePanel}>Cancel</Button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* MVP Vote Panel (Bottom Sheet) */}
+      {mvpPanelOpen && (
+        <>
+          <div className="event-panel-overlay" onClick={() => setMvpPanelOpen(false)} aria-hidden="true" />
+          <div className="event-panel" role="dialog" aria-modal="true" aria-label="Vote for MVP">
+            <h2 className="event-panel__title">⭐ Vote for MVP</h2>
+
+            <div className="input-field">
+              <span className="input-field__label">Best player today</span>
+              <select
+                className="player-select"
+                value={mvpPlayerId}
+                onChange={e => setMvpPlayerId(e.target.value ? Number(e.target.value) : '')}
+              >
+                <option value="">Select player…</option>
+                {(roster.length > 0 ? roster : allPlayers).map(p => (
+                  <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>
+                ))}
+              </select>
+            </div>
+
+            {mvpError && (
+              <p className="input-field__message input-field__message--error" role="alert">{mvpError}</p>
+            )}
+
+            <div className="form__actions" style={{ paddingTop: 0 }}>
+              <Button fullWidth loading={submittingMvp} onClick={handleSubmitMvp}>Submit vote</Button>
+              <Button variant="ghost" fullWidth onClick={() => setMvpPanelOpen(false)}>Cancel</Button>
             </div>
           </div>
         </>

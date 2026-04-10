@@ -1,20 +1,49 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createMatch } from '../api/matches'
+import { listPlayers } from '../api/players'
+import type { Player } from '../api/players'
 import Input from '../components/Input'
 import Button from '../components/Button'
+import { getSeasonOptions, DEFAULT_SEASON } from '../lib/seasons'
 
-const CURRENT_SEASON = new Date().getFullYear().toString()
+const SEASON_OPTIONS = getSeasonOptions(2)
 
 export default function AddMatchPage() {
   const navigate = useNavigate()
 
-  const [opponent, setOpponent] = useState('')
-  const [matchDate, setMatchDate] = useState('')
-  const [matchTime, setMatchTime] = useState('15:00')
-  const [season, setSeason] = useState(CURRENT_SEASON)
+  const [opponent, setOpponent]     = useState('')
+  const [matchDate, setMatchDate]   = useState('')
+  const [matchTime, setMatchTime]   = useState('15:00')
+  const [season, setSeason]         = useState(DEFAULT_SEASON)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError]           = useState<string | null>(null)
+
+  // Roster selection
+  const [allPlayers, setAllPlayers]       = useState<Player[]>([])
+  const [selectedIds, setSelectedIds]     = useState<Set<number>>(new Set())
+  const [playersLoading, setPlayersLoading] = useState(true)
+
+  useEffect(() => {
+    listPlayers()
+      .then(res => {
+        const active = res.data.filter(p => p.is_active)
+        setAllPlayers(active)
+        // Pre-select all active players
+        setSelectedIds(new Set(active.map(p => p.id)))
+      })
+      .catch(() => { /* no players is fine */ })
+      .finally(() => setPlayersLoading(false))
+  }, [])
+
+  function togglePlayer(id: number) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -28,7 +57,8 @@ export default function AddMatchPage() {
       const match = await createMatch({
         opponent: opponent.trim(),
         match_date: `${matchDate}T${matchTime}:00`,
-        season: season || CURRENT_SEASON,
+        season: season || DEFAULT_SEASON,
+        player_ids: Array.from(selectedIds),
       })
       navigate(`/matches/${match.id}`, { replace: true })
     } catch (err) {
@@ -71,13 +101,51 @@ export default function AddMatchPage() {
           value={matchTime}
           onChange={(e) => setMatchTime(e.target.value)}
         />
-        <Input
-          label="Season"
-          placeholder={CURRENT_SEASON}
-          value={season}
-          onChange={(e) => setSeason(e.target.value)}
-          hint="e.g. 2026 or 2025-2026"
-        />
+        <div className="input-field">
+          <span className="input-field__label">Season</span>
+          <select
+            className="player-select"
+            value={season}
+            onChange={e => setSeason(e.target.value)}
+          >
+            {SEASON_OPTIONS.map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Roster picker */}
+        {!playersLoading && allPlayers.length > 0 && (
+          <div className="roster-picker">
+            <div className="roster-picker__header">
+              <span className="roster-picker__label">Roster</span>
+              <span className="roster-picker__count">{selectedIds.size} / {allPlayers.length}</span>
+            </div>
+            <div className="roster-picker__grid">
+              {allPlayers.map(p => {
+                const selected = selectedIds.has(p.id)
+                const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`roster-chip${selected ? ' roster-chip--selected' : ''}`}
+                    onClick={() => togglePlayer(p.id)}
+                    aria-pressed={selected}
+                  >
+                    <span className="roster-chip__avatar">{initials}</span>
+                    <span className="roster-chip__name">
+                      {p.first_name} {p.last_name}
+                    </span>
+                    {p.jersey_number != null && (
+                      <span className="roster-chip__jersey">#{p.jersey_number}</span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {error && (
           <p className="input-field__message input-field__message--error" role="alert">{error}</p>

@@ -56,16 +56,6 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	h.Error(w, http.StatusNotImplemented, "Logout not implemented")
 }
 
-// ---- MVP (stub — implemented in 0.11) ----
-
-func (h *Handler) SubmitMVPVote(w http.ResponseWriter, r *http.Request) {
-	h.Error(w, http.StatusNotImplemented, "MVP vote not implemented")
-}
-
-func (h *Handler) GetMVPResults(w http.ResponseWriter, r *http.Request) {
-	h.JSON(w, http.StatusOK, map[string]interface{}{"match_id": chi.URLParam(r, "id"), "results": []interface{}{}})
-}
-
 // ---- Teams (stubs) ----
 
 func (h *Handler) ListTeams(w http.ResponseWriter, r *http.Request) {
@@ -82,13 +72,4 @@ func (h *Handler) GetTeam(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) UpdateTeam(w http.ResponseWriter, r *http.Request) {
 	h.Error(w, http.StatusNotImplemented, "Update team not implemented")
-}
-
-// ---- Stats (stub — implemented in 0.10) ----
-
-func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
-	h.JSON(w, http.StatusOK, map[string]interface{}{
-		"season":  "2026",
-		"leaders": map[string]interface{}{"goals": []interface{}{}, "assists": []interface{}{}, "mvp_points": []interface{}{}},
-	})
 }

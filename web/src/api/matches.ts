@@ -1,4 +1,5 @@
 import { api } from './client'
+import type { Player } from './players'
 
 // ---- Types ----
 
@@ -28,6 +29,27 @@ export interface MatchEvent {
   created_at: string
 }
 
+export interface MVPVoteTally {
+  player_id: number
+  first_name: string
+  last_name: string
+  votes: number
+}
+
+export interface MVPVotesResponse {
+  match_id: number
+  tally: MVPVoteTally[]
+  total_votes: number
+}
+
+export interface MVPVote {
+  id: number
+  match_id: number
+  player_id: number
+  voter_token: string
+  created_at: string
+}
+
 export interface Pagination {
   page: number
   limit: number
@@ -45,12 +67,18 @@ export interface MatchEventsResponse {
   events: MatchEvent[]
 }
 
+export interface MatchRosterResponse {
+  match_id: number
+  players: Player[]
+}
+
 // ---- Request bodies ----
 
 export interface CreateMatchBody {
   opponent: string
   match_date: string // ISO 8601
   season: string
+  player_ids?: number[]
 }
 
 export interface UpdateMatchBody {
@@ -64,6 +92,11 @@ export interface CreateMatchEventBody {
   event_type: 'goal' | 'assist' | 'yellow_card' | 'red_card'
   event_time?: number
   goal_event_id?: number  // required when event_type === 'assist'
+}
+
+export interface SubmitMVPVoteBody {
+  player_id: number
+  voter_token: string // client-generated UUID, anonymous
 }
 
 // ---- API functions ----
@@ -105,4 +138,20 @@ export function getMatchEvents(id: number): Promise<MatchEventsResponse> {
 
 export function createMatchEvent(id: number, body: CreateMatchEventBody): Promise<MatchEvent> {
   return api.post<MatchEvent>(`/matches/${id}/events`, body)
+}
+
+export function getMatchRoster(id: number): Promise<MatchRosterResponse> {
+  return api.get<MatchRosterResponse>(`/matches/${id}/roster`)
+}
+
+export function setMatchRoster(id: number, playerIds: number[]): Promise<MatchRosterResponse> {
+  return api.put<MatchRosterResponse>(`/matches/${id}/roster`, { player_ids: playerIds })
+}
+
+export function getMVPVotes(id: number): Promise<MVPVotesResponse> {
+  return api.get<MVPVotesResponse>(`/matches/${id}/mvp`)
+}
+
+export function submitMVPVote(id: number, body: SubmitMVPVoteBody): Promise<MVPVote> {
+  return api.post<MVPVote>(`/matches/${id}/mvp`, body)
 }

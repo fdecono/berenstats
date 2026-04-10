@@ -1,40 +1,16 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMatches } from '../hooks/useMatches'
 import MatchCard from '../components/MatchCard'
-import type { MatchStatus } from '../api/matches'
-
-const STATUS_TABS: { label: string; value: MatchStatus | undefined }[] = [
-  { label: 'All', value: undefined },
-  { label: 'Upcoming', value: 'scheduled' },
-  { label: 'Results', value: 'completed' },
-]
 
 export default function MatchesPage() {
   const navigate = useNavigate()
-  const [activeStatus, setActiveStatus] = useState<MatchStatus | undefined>(undefined)
-  const { matches, loading, error, refresh } = useMatches({ status: activeStatus })
+  const { matches, loading, error, refresh } = useMatches({})
 
   return (
     <div className="page">
       {/* Header */}
       <div className="page__header">
         <h1 className="page__title">Matches</h1>
-      </div>
-
-      {/* Status filter tabs */}
-      <div className="tab-bar" role="tablist" aria-label="Filter matches">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.label}
-            role="tab"
-            aria-selected={activeStatus === tab.value}
-            className={`tab-bar__tab${activeStatus === tab.value ? ' tab-bar__tab--active' : ''}`}
-            onClick={() => setActiveStatus(tab.value)}
-          >
-            {tab.label}
-          </button>
-        ))}
       </div>
 
       {/* Content */}
