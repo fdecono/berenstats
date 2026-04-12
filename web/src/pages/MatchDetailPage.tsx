@@ -373,7 +373,9 @@ export default function MatchDetailPage() {
       <div className="section" style={{ padding: '0 var(--space-4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h2 className="section__title" style={{ marginBottom: 0 }}>
-            Roster <span style={{ fontWeight: 'normal', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>({roster.length})</span>
+            Roster <span style={{ fontWeight: 'normal', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
+              ({roster.length > 0 ? roster.length : allPlayers.filter(p => p.is_active).length})
+            </span>
           </h2>
           <button
             className="btn btn--ghost btn--sm"
@@ -428,13 +430,15 @@ export default function MatchDetailPage() {
               <Button size="sm" variant="ghost" onClick={() => { setEditingRoster(false); setRosterError(null) }}>Cancel</Button>
             </div>
           </div>
-        ) : roster.length === 0 ? (
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
-            No players in roster. Tap Edit to add players.
-          </p>
         ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-            {roster.map(p => {
+          <div>
+            {roster.length === 0 && (
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)', marginBottom: 'var(--space-2)', fontStyle: 'italic' }}>
+                All active players (default)
+              </p>
+            )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: roster.length === 0 ? 0 : 'var(--space-3)' }}>
+            {(roster.length > 0 ? roster : allPlayers.filter(p => p.is_active)).map(p => {
               const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
               return (
                 <div key={p.id} className="roster-badge">
@@ -443,6 +447,7 @@ export default function MatchDetailPage() {
                 </div>
               )
             })}
+          </div>
           </div>
         )}
       </div>

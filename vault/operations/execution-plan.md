@@ -2,8 +2,8 @@
 title: Execution Plan
 type: execution-plan
 current-phase: "Phase 0 — MVP (Bug-fix & polish)"
-last-updated: 2026-04-10
-last-session: 2026-04-10-01
+last-updated: 2026-04-12
+last-session: 2026-04-12-01
 ---
 
 # Execution Plan
@@ -45,12 +45,41 @@ last-session: 2026-04-10-01
 
 ## Known Issues (Open)
 - vite-plugin-pwa peer dependency conflict with Vite 8.x (using --legacy-peer-deps workaround)
-- MVP vote requires `./dev.sh --api` to restart Go (frontend HMR updates JS but Go needs manual restart; migration tracker in dev.sh now handles this automatically)
+- Migration 011 correlated-CTE pattern caused PostgreSQL initdb crash (ON_ERROR_STOP=1); rewritten to use pre-aggregated CTEs joined by (player_id, season) — pending verification with `./dev.sh --reset`
 
-## Pending UX Enhancements (not blocking)
-- Player detail page: season selector (currently always shows default season)
-- Match detail: ability to delete individual events
-- Stats page: click player row → navigate to player detail
+## Backlog — Prioritised for Upcoming Sessions
+
+### 🔴 P0 — Fix immediately (next session)
+*(All previously P0 items shipped in session 10)*
+
+### 🟡 P1 — Next session polish
+
+| ID | Task | Type | Notes |
+|----|------|------|-------|
+| B.3 | **Roster collapsed by default** — roster section starts collapsed; "All active players (default)" label shown; user expands only to override. | UX | Partially done: display now shows active players when empty. Still need the collapsed/expanded toggle. |
+| B.6 | **Stats page: click player row → player detail** | UX | Row is a dead end today; should navigate to `/team/:id`. |
+| B.7 | **Player detail: season selector** | UX | Always shows `defaultSeason()`; no way to view past seasons. |
+| B.8 | **Match detail: delete individual event** | UX | Can delete the whole match but not a single event. |
+
+### 🟢 P2 — Phase 1 (requires auth)
+
+| ID | Task | Type | Notes |
+|----|------|------|-------|
+| B.5 | **Link auth email/session → player profile** — after Google OAuth login, map the authenticated user's email to a Player record. | Feature | Depends on task 0.5 (Google OAuth). |
+
+### Previously noted (still open)
+- Google OAuth (task 0.5) — unblocks B.5 and Phase 1 features
+
+## Session 10 Progress (2026-04-12)
+Completed:
+- **B.4 done**: Removed Profile tab from `BottomNav.tsx` — bottom nav now has 3 items (Stats, Matches, Team).
+- **B.2 done**: `api/seeds/dev-seed.sql` — 10 named players, 10 completed Apertura 2026 matches, goals/assists/cards/MVP votes. `./dev.sh --reset` auto-loads seed after migrations.
+- **B.1 fixed (two causes)**:
+  - Migration 010 (`010_backfill_season.sql`): backfills empty/null seasons to `'Apertura 2026'` so events are visible in leaderboard.
+  - Synchronous mat view REFRESH in `CreateMatchEvent` and `UpdateMatch` (removed `defer ... CONCURRENTLY`) — stats consistent before response reaches client.
+- **MVP stats split**: Migration 011 adds `mvp_wins` (matches won as MVP) alongside `mvp_points` (total votes). Mat view, Go models, live fallback queries, and frontend all updated. Stats table has two new sort tabs; player detail has two MVP stat tiles.
+- **Roster display fixed**: When `match_players` is empty, match detail shows all active players with "All active players (default)" label instead of "No players in roster."
+- **Migration 011 crash fix**: Original correlated-subquery-inside-CTE pattern caused PostgreSQL initdb crash. Rewritten to pre-aggregate `mvp_pts_by_season` and `mvp_wins_by_season` as separate CTEs joined by (player_id, season). Awaiting `./dev.sh --reset` verification.
 
 ## Known Issues (Resolved)
 - Duplicate method declarations in handlers.go blocked Go compilation (player stubs left in after real implementation added)
@@ -61,6 +90,9 @@ last-session: 2026-04-10-01
 - Stats live query depended on `match_players` — events not counted without a roster; fixed to join `match_events` directly from `players`
 - Player detail stats all zeros: `GetPlayerStats` had no live query fallback — added same fallback as leaderboard
 - Mat view season grouping bug: `GROUP BY m.season` with `COALESCE(m.season,'')` in SELECT → inconsistent; fixed in migration 009
+- Stats mismatch: events in matches with no season landed in `''` bucket invisible to leaderboard; fixed by migration 010 season backfill + synchronous mat view refresh
+- Roster showing "No players in roster" despite active players existing: display now falls back to active player list when match_players is empty
+- Migration 011 PostgreSQL initdb crash: correlated subquery referencing outer WITH clause CTE not valid inside `CREATE MATERIALIZED VIEW`; rewritten with pre-aggregated CTE JOINs
 
 ## Session 9 Progress (2026-04-10)
 Completed:

@@ -89,7 +89,8 @@ type PlayerStats struct {
 	Assists       int    `db:"assists" json:"assists"`
 	YellowCards   int    `db:"yellow_cards" json:"yellow_cards"`
 	RedCards      int    `db:"red_cards" json:"red_cards"`
-	MVPPoints     int    `db:"mvp_points" json:"mvp_points"`
+	MVPPoints     int    `db:"mvp_points" json:"mvp_points"` // total votes received
+	MVPWins       int    `db:"mvp_wins" json:"mvp_wins"`     // times player won match MVP
 }
 
 // ---- Request / Response types ----

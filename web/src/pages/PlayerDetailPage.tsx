@@ -237,6 +237,10 @@ export default function PlayerDetailPage() {
               <span className="stat-tile__label">🟥</span>
             </div>
             <div className="stat-tile">
+              <span className="stat-tile__value">{stats.mvp_wins}</span>
+              <span className="stat-tile__label">MVP ⭐</span>
+            </div>
+            <div className="stat-tile">
               <span className="stat-tile__value">{stats.mvp_points}</span>
               <span className="stat-tile__label">MVP pts</span>
             </div>

@@ -182,10 +182,7 @@ func (h *Handler) UpdateMatch(w http.ResponseWriter, r *http.Request) {
 		args = append(args, *req.Status)
 		idx++
 
-		// On complete: refresh materialized view
-		if *req.Status == "completed" {
-			defer h.db.Exec(`REFRESH MATERIALIZED VIEW CONCURRENTLY player_season_stats`)
-		}
+		// Refresh materialized view when status changes (especially on complete).
 	}
 	if req.HomeScore != nil {
 		sets = append(sets, "home_score = $"+strconv.Itoa(idx))
@@ -212,6 +209,10 @@ func (h *Handler) UpdateMatch(w http.ResponseWriter, r *http.Request) {
 		h.Error(w, http.StatusNotFound, "Match not found")
 		return
 	}
+
+	// Refresh synchronously so stats are consistent before responding.
+	h.db.Exec(`REFRESH MATERIALIZED VIEW player_season_stats`) //nolint:errcheck
+
 	h.JSON(w, http.StatusOK, match)
 }
 
@@ -292,8 +293,10 @@ func (h *Handler) CreateMatchEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Refresh stats view so leaderboard updates immediately
-	defer h.db.Exec(`REFRESH MATERIALIZED VIEW CONCURRENTLY player_season_stats`)
+	// Refresh stats view synchronously so the leaderboard is up to date
+	// the moment the client receives this response and navigates to /stats.
+	// Non-concurrent is fine: for a ~10-player team this completes in <10ms.
+	h.db.Exec(`REFRESH MATERIALIZED VIEW player_season_stats`) //nolint:errcheck
 
 	h.JSON(w, http.StatusCreated, event)
 }

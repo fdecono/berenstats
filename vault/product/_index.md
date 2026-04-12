@@ -2,8 +2,8 @@
 title: Product Overview
 type: index
 category: product
-status: not-started
-last-updated: 2026-04-08
+status: in-progress
+last-updated: 2026-04-10
 ---
 
 # Product Overview
@@ -23,11 +23,18 @@ A beautiful, mobile-first stats tracker for amateur football teams. **Core promi
 
 | Feature | Phase | Status | Spec |
 |---------|-------|--------|------|
-| Player Management | 0 | not-started | — |
-| Match Logging | 0 | done | — |
-| Goals/Assists/Cards | 0 | not-started | — |
-| Player Stats List | 0 | not-started | — |
-| MVP Voting | 0 | not-started | — |
+| Player Management | 0 | done | Active/inactive toggle, jersey number, CRUD |
+| Match Logging | 0 | done | Opponent, date, score, status, season (Apertura/Clausura) |
+| Goals/Assists/Cards | 0 | done | Events with player picker, minute, assist linkage |
+| Match Roster | 0 | done | Per-match roster, pre-selects active players |
+| Player Stats List | 0 | done | Leaderboard sortable by goals/assists/games/MVP, active filter |
+| MVP Voting | 0 | done | Anonymous (crypto.randomUUID), one vote per page session |
+| Stats Goals Mismatch Fix | 0 | not-started | B.1 — P0 bug: Stats page goals ≠ match events |
+| Dev Seed File | 0 | not-started | B.2 — P0 DX: 10 named players + 10 matches, auto-runs on --reset |
+| Roster Collapsed by Default | 0 | not-started | B.3 — P1 UX: Roster section starts collapsed in match detail |
+| Remove Profile Tab | 0 | not-started | B.4 — P1 UX: Remove Profile from bottom nav |
+| Google OAuth | 1 | not-started | Task 0.5 — required before sharing with teammates |
+| Link Auth → Player Profile | 1 | not-started | B.5 — P2: Map email to player record after OAuth |
 | Season Planning | 1 | not-started | — |
 | Scheduled Match Visibility | 1 | not-started | — |
 | Analytics Dashboard | 2 | not-started | — |

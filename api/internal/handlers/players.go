@@ -183,30 +183,38 @@ func (h *Handler) GetPlayerStats(w http.ResponseWriter, r *http.Request) {
 	var stats models.PlayerStats
 	err = h.db.QueryRowx(
 		`SELECT player_id, first_name, last_name, is_active, season,
-		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points
+		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points, mvp_wins
 		 FROM player_season_stats WHERE player_id = $1 AND season = $2`, id, season,
 	).StructScan(&stats)
 
 	if err != nil {
 		// Materialized view not refreshed yet — run live query
 		err = h.db.QueryRowx(`
+			WITH vote_counts AS (
+			    SELECT match_id, player_id, COUNT(*) AS cnt FROM mvp_votes GROUP BY match_id, player_id
+			),
+			mvp_winners AS (
+			    SELECT vc.match_id, vc.player_id FROM vote_counts vc
+			    JOIN (SELECT match_id, MAX(cnt) AS max_cnt FROM vote_counts GROUP BY match_id) mm
+			      ON mm.match_id = vc.match_id AND vc.cnt = mm.max_cnt
+			    WHERE vc.cnt > 0
+			)
 			SELECT
 			    p.id            AS player_id,
 			    p.first_name,
 			    p.last_name,
 			    p.is_active,
 			    $2              AS season,
-			    COUNT(DISTINCT CASE WHEN m.season = $2 THEN e.match_id END)              AS matches_played,
+			    COUNT(DISTINCT CASE WHEN m.season = $2 THEN e.match_id END)                AS matches_played,
 			    COUNT(CASE WHEN e.event_type = 'goal'        AND m.season = $2 THEN 1 END) AS goals,
 			    COUNT(CASE WHEN e.event_type = 'assist'      AND m.season = $2 THEN 1 END) AS assists,
 			    COUNT(CASE WHEN e.event_type = 'yellow_card' AND m.season = $2 THEN 1 END) AS yellow_cards,
 			    COUNT(CASE WHEN e.event_type = 'red_card'    AND m.season = $2 THEN 1 END) AS red_cards,
-			    COUNT(DISTINCT CASE WHEN m2.season = $2 THEN mv.id END)                  AS mvp_points
+			    (SELECT COUNT(*) FROM mvp_votes mv2 JOIN matches mv2m ON mv2m.id = mv2.match_id AND mv2m.season = $2 WHERE mv2.player_id = p.id) AS mvp_points,
+			    (SELECT COUNT(*) FROM mvp_winners mw JOIN matches mwm ON mwm.id = mw.match_id AND mwm.season = $2 WHERE mw.player_id = p.id)    AS mvp_wins
 			FROM players p
 			LEFT JOIN match_events e  ON e.player_id = p.id
 			LEFT JOIN matches m       ON m.id = e.match_id
-			LEFT JOIN mvp_votes mv    ON mv.player_id = p.id
-			LEFT JOIN matches m2      ON m2.id = mv.match_id
 			WHERE p.id = $1
 			GROUP BY p.id, p.first_name, p.last_name, p.is_active`,
 			id, season,
@@ -241,7 +249,7 @@ func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
 	var stats []models.PlayerStats
 	err := h.db.Select(&stats,
 		`SELECT player_id, first_name, last_name, is_active, season,
-		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points
+		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points, mvp_wins
 		 FROM player_season_stats
 		 WHERE season = $1
 		 ORDER BY goals DESC, assists DESC, last_name ASC`, season,
@@ -252,23 +260,31 @@ func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
 	// match_players, so stats appear even when no roster is set.
 	if err != nil || len(stats) == 0 {
 		rows, qerr := h.db.Queryx(`
+			WITH vote_counts AS (
+			    SELECT match_id, player_id, COUNT(*) AS cnt FROM mvp_votes GROUP BY match_id, player_id
+			),
+			mvp_winners AS (
+			    SELECT vc.match_id, vc.player_id FROM vote_counts vc
+			    JOIN (SELECT match_id, MAX(cnt) AS max_cnt FROM vote_counts GROUP BY match_id) mm
+			      ON mm.match_id = vc.match_id AND vc.cnt = mm.max_cnt
+			    WHERE vc.cnt > 0
+			)
 			SELECT
 			    p.id            AS player_id,
 			    p.first_name,
 			    p.last_name,
 			    p.is_active,
 			    $1              AS season,
-			    COUNT(DISTINCT CASE WHEN m.season = $1 THEN e.match_id END)              AS matches_played,
+			    COUNT(DISTINCT CASE WHEN m.season = $1 THEN e.match_id END)                AS matches_played,
 			    COUNT(CASE WHEN e.event_type = 'goal'        AND m.season = $1 THEN 1 END) AS goals,
 			    COUNT(CASE WHEN e.event_type = 'assist'      AND m.season = $1 THEN 1 END) AS assists,
 			    COUNT(CASE WHEN e.event_type = 'yellow_card' AND m.season = $1 THEN 1 END) AS yellow_cards,
 			    COUNT(CASE WHEN e.event_type = 'red_card'    AND m.season = $1 THEN 1 END) AS red_cards,
-			    COUNT(DISTINCT CASE WHEN m2.season = $1 THEN mv.id END)                  AS mvp_points
+			    (SELECT COUNT(*) FROM mvp_votes mv2 JOIN matches mv2m ON mv2m.id = mv2.match_id AND mv2m.season = $1 WHERE mv2.player_id = p.id) AS mvp_points,
+			    (SELECT COUNT(*) FROM mvp_winners mw JOIN matches mwm ON mwm.id = mw.match_id AND mwm.season = $1 WHERE mw.player_id = p.id)    AS mvp_wins
 			FROM players p
 			LEFT JOIN match_events e  ON e.player_id = p.id
 			LEFT JOIN matches m       ON m.id = e.match_id
-			LEFT JOIN mvp_votes mv    ON mv.player_id = p.id
-			LEFT JOIN matches m2      ON m2.id = mv.match_id
 			WHERE p.team_id = $2
 			GROUP BY p.id, p.first_name, p.last_name, p.is_active
 			ORDER BY goals DESC, assists DESC, p.last_name ASC`,

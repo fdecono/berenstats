@@ -3,13 +3,14 @@ import { getLeaderboard } from '../api/players'
 import type { PlayerStats } from '../api/players'
 import { getSeasonOptions, DEFAULT_SEASON } from '../lib/seasons'
 
-type SortKey = 'goals' | 'assists' | 'matches_played' | 'yellow_cards' | 'red_cards' | 'mvp_points'
+type SortKey = 'goals' | 'assists' | 'matches_played' | 'yellow_cards' | 'red_cards' | 'mvp_wins' | 'mvp_points'
 
 const SORT_OPTIONS: { key: SortKey; label: string; short: string }[] = [
-  { key: 'goals',          label: 'Goals',   short: 'G' },
+  { key: 'goals',          label: 'Goals',    short: 'G' },
   { key: 'assists',        label: 'Assists',  short: 'A' },
   { key: 'matches_played', label: 'Games',    short: 'GP' },
-  { key: 'mvp_points',     label: 'MVP',      short: 'MVP' },
+  { key: 'mvp_wins',       label: 'MVP',      short: 'MVP' },
+  { key: 'mvp_points',     label: 'MVP pts',  short: 'Pts' },
 ]
 
 const SEASON_OPTIONS = getSeasonOptions(2)
@@ -103,7 +104,8 @@ export default function StatsPage() {
             <span className="stats-table-header__col" title="Assists">A</span>
             <span className="stats-table-header__col" title="Yellow cards">🟨</span>
             <span className="stats-table-header__col" title="Red cards">🟥</span>
-            <span className="stats-table-header__col" title="MVP points">⭐</span>
+            <span className="stats-table-header__col" title="MVP wins">⭐</span>
+            <span className="stats-table-header__col" title="MVP votes received">Pts</span>
           </div>
 
           <div className="list">
@@ -122,6 +124,7 @@ export default function StatsPage() {
                   <span className={`stats-row__col${sortBy === 'assists' ? ' stats-row__col--active' : ''}`}>{s.assists}</span>
                   <span className={`stats-row__col${sortBy === 'yellow_cards' ? ' stats-row__col--active' : ''}`}>{s.yellow_cards}</span>
                   <span className={`stats-row__col${sortBy === 'red_cards' ? ' stats-row__col--active' : ''}`}>{s.red_cards}</span>
+                  <span className={`stats-row__col${sortBy === 'mvp_wins' ? ' stats-row__col--active' : ''}`}>{s.mvp_wins}</span>
                   <span className={`stats-row__col${sortBy === 'mvp_points' ? ' stats-row__col--active' : ''}`}>{s.mvp_points}</span>
                 </div>
               )

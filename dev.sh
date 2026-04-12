@@ -118,6 +118,22 @@ else
 fi
 echo ""
 
+# ── 2b. Seed (only on --reset) ────────────────────────────────────────────────
+
+if $RESET; then
+  SEED_FILE="$ROOT/api/seeds/dev-seed.sql"
+  if [ -f "$SEED_FILE" ]; then
+    echo "▶  Loading dev seed data..."
+    if docker exec -i berenstats-db psql -U postgres -d berenstats < "$SEED_FILE" > /dev/null 2>&1; then
+      echo "✅ Seed loaded"
+    else
+      echo "⚠️  Seed failed — run manually:"
+      echo "   docker exec -i berenstats-db psql -U postgres -d berenstats < api/seeds/dev-seed.sql"
+    fi
+    echo ""
+  fi
+fi
+
 # ── 3. API ────────────────────────────────────────────────────────────────────
 
 echo "▶  Starting Go API (port 8080)..."
@@ -145,7 +161,7 @@ echo "    Frontend → http://localhost:5173"
 echo "    API      → http://localhost:8080/api/health"
 echo ""
 echo "    Restart API only:  ./dev.sh --api"
-echo "    Full DB reset:     ./dev.sh --reset"
+echo "    Full DB reset:     ./dev.sh --reset   (also re-seeds 10 players + 10 matches)"
 echo "────────────────────────────────────────────────"
 echo "Press Ctrl+C to stop all servers."
 echo ""

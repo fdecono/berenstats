@@ -24,7 +24,8 @@ export interface PlayerStats {
   assists: number
   yellow_cards: number
   red_cards: number
-  mvp_points: number
+  mvp_points: number // total votes received
+  mvp_wins: number   // times player won match MVP
 }
 
 export interface PlayerListResponse {
