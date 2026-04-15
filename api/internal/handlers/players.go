@@ -175,20 +175,16 @@ func (h *Handler) GetPlayerStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	season := r.URL.Query().Get("season")
-	if season == "" {
+	allSeasons := season == ""
+
+	if !allSeasons && season == "" {
 		season = defaultSeason()
 	}
 
-	// Try the materialized view first
 	var stats models.PlayerStats
-	err = h.db.QueryRowx(
-		`SELECT player_id, first_name, last_name, is_active, season,
-		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points, mvp_wins
-		 FROM player_season_stats WHERE player_id = $1 AND season = $2`, id, season,
-	).StructScan(&stats)
 
-	if err != nil {
-		// Materialized view not refreshed yet — run live query
+	if allSeasons {
+		// Aggregate stats across ALL seasons
 		err = h.db.QueryRowx(`
 			WITH vote_counts AS (
 			    SELECT match_id, player_id, COUNT(*) AS cnt FROM mvp_votes GROUP BY match_id, player_id
@@ -203,22 +199,66 @@ func (h *Handler) GetPlayerStats(w http.ResponseWriter, r *http.Request) {
 			    p.id            AS player_id,
 			    p.first_name,
 			    p.last_name,
+			    p.jersey_number,
 			    p.is_active,
-			    $2              AS season,
-			    COUNT(DISTINCT CASE WHEN m.season = $2 THEN e.match_id END)                AS matches_played,
-			    COUNT(CASE WHEN e.event_type = 'goal'        AND m.season = $2 THEN 1 END) AS goals,
-			    COUNT(CASE WHEN e.event_type = 'assist'      AND m.season = $2 THEN 1 END) AS assists,
-			    COUNT(CASE WHEN e.event_type = 'yellow_card' AND m.season = $2 THEN 1 END) AS yellow_cards,
-			    COUNT(CASE WHEN e.event_type = 'red_card'    AND m.season = $2 THEN 1 END) AS red_cards,
-			    (SELECT COUNT(*) FROM mvp_votes mv2 JOIN matches mv2m ON mv2m.id = mv2.match_id AND mv2m.season = $2 WHERE mv2.player_id = p.id) AS mvp_points,
-			    (SELECT COUNT(*) FROM mvp_winners mw JOIN matches mwm ON mwm.id = mw.match_id AND mwm.season = $2 WHERE mw.player_id = p.id)    AS mvp_wins
+			    'All'           AS season,
+			    COUNT(DISTINCT e.match_id)                             AS matches_played,
+			    COUNT(CASE WHEN e.event_type = 'goal'        THEN 1 END) AS goals,
+			    COUNT(CASE WHEN e.event_type = 'assist'      THEN 1 END) AS assists,
+			    COUNT(CASE WHEN e.event_type = 'yellow_card' THEN 1 END) AS yellow_cards,
+			    COUNT(CASE WHEN e.event_type = 'red_card'    THEN 1 END) AS red_cards,
+			    (SELECT COUNT(*) FROM mvp_votes mv2 WHERE mv2.player_id = p.id) AS mvp_points,
+			    (SELECT COUNT(*) FROM mvp_winners mw WHERE mw.player_id = p.id) AS mvp_wins
 			FROM players p
 			LEFT JOIN match_events e  ON e.player_id = p.id
-			LEFT JOIN matches m       ON m.id = e.match_id
 			WHERE p.id = $1
-			GROUP BY p.id, p.first_name, p.last_name, p.is_active`,
-			id, season,
+			GROUP BY p.id, p.first_name, p.last_name, p.jersey_number, p.is_active`,
+			id,
 		).StructScan(&stats)
+	} else {
+		// Try the materialized view first (join with players to get jersey_number)
+		err = h.db.QueryRowx(
+			`SELECT s.player_id, s.first_name, s.last_name, p.jersey_number, s.is_active, s.season,
+			        s.matches_played, s.goals, s.assists, s.yellow_cards, s.red_cards, s.mvp_points, s.mvp_wins
+			 FROM player_season_stats s
+			 JOIN players p ON p.id = s.player_id
+			 WHERE s.player_id = $1 AND s.season = $2`, id, season,
+		).StructScan(&stats)
+
+		if err != nil {
+			// Materialized view not refreshed yet — run live query
+			err = h.db.QueryRowx(`
+				WITH vote_counts AS (
+				    SELECT match_id, player_id, COUNT(*) AS cnt FROM mvp_votes GROUP BY match_id, player_id
+				),
+				mvp_winners AS (
+				    SELECT vc.match_id, vc.player_id FROM vote_counts vc
+				    JOIN (SELECT match_id, MAX(cnt) AS max_cnt FROM vote_counts GROUP BY match_id) mm
+				      ON mm.match_id = vc.match_id AND vc.cnt = mm.max_cnt
+				    WHERE vc.cnt > 0
+				)
+				SELECT
+				    p.id            AS player_id,
+				    p.first_name,
+				    p.last_name,
+				    p.jersey_number,
+				    p.is_active,
+				    $2              AS season,
+				    COUNT(DISTINCT CASE WHEN m.season = $2 THEN e.match_id END)                AS matches_played,
+				    COUNT(CASE WHEN e.event_type = 'goal'        AND m.season = $2 THEN 1 END) AS goals,
+				    COUNT(CASE WHEN e.event_type = 'assist'      AND m.season = $2 THEN 1 END) AS assists,
+				    COUNT(CASE WHEN e.event_type = 'yellow_card' AND m.season = $2 THEN 1 END) AS yellow_cards,
+				    COUNT(CASE WHEN e.event_type = 'red_card'    AND m.season = $2 THEN 1 END) AS red_cards,
+				    (SELECT COUNT(*) FROM mvp_votes mv2 JOIN matches mv2m ON mv2m.id = mv2.match_id AND mv2m.season = $2 WHERE mv2.player_id = p.id) AS mvp_points,
+				    (SELECT COUNT(*) FROM mvp_winners mw JOIN matches mwm ON mwm.id = mw.match_id AND mwm.season = $2 WHERE mw.player_id = p.id)    AS mvp_wins
+				FROM players p
+				LEFT JOIN match_events e  ON e.player_id = p.id
+				LEFT JOIN matches m       ON m.id = e.match_id
+				WHERE p.id = $1
+				GROUP BY p.id, p.first_name, p.last_name, p.jersey_number, p.is_active`,
+				id, season,
+			).StructScan(&stats)
+		}
 	}
 
 	if err != nil {
@@ -228,12 +268,17 @@ func (h *Handler) GetPlayerStats(w http.ResponseWriter, r *http.Request) {
 			h.Error(w, http.StatusNotFound, "Player not found")
 			return
 		}
+		seasonLabel := season
+		if allSeasons {
+			seasonLabel = "All"
+		}
 		stats = models.PlayerStats{
-			PlayerID:  player.ID,
-			FirstName: player.FirstName,
-			LastName:  player.LastName,
-			IsActive:  player.IsActive,
-			Season:    season,
+			PlayerID:     player.ID,
+			FirstName:    player.FirstName,
+			LastName:     player.LastName,
+			JerseyNumber: player.JerseyNumber,
+			IsActive:     player.IsActive,
+			Season:       seasonLabel,
 		}
 	}
 	h.JSON(w, http.StatusOK, stats)
@@ -248,11 +293,12 @@ func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 	var stats []models.PlayerStats
 	err := h.db.Select(&stats,
-		`SELECT player_id, first_name, last_name, is_active, season,
-		        matches_played, goals, assists, yellow_cards, red_cards, mvp_points, mvp_wins
-		 FROM player_season_stats
-		 WHERE season = $1
-		 ORDER BY goals DESC, assists DESC, last_name ASC`, season,
+		`SELECT s.player_id, s.first_name, s.last_name, p.jersey_number, s.is_active, s.season,
+		        s.matches_played, s.goals, s.assists, s.yellow_cards, s.red_cards, s.mvp_points, s.mvp_wins
+		 FROM player_season_stats s
+		 JOIN players p ON p.id = s.player_id
+		 WHERE s.season = $1
+		 ORDER BY s.goals DESC, s.assists DESC, s.last_name ASC`, season,
 	)
 	// Fall back to live query when mat view errors OR returns no rows.
 	// The mat view only has rows for players who have events; this live query
@@ -273,6 +319,7 @@ func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
 			    p.id            AS player_id,
 			    p.first_name,
 			    p.last_name,
+			    p.jersey_number,
 			    p.is_active,
 			    $1              AS season,
 			    COUNT(DISTINCT CASE WHEN m.season = $1 THEN e.match_id END)                AS matches_played,
@@ -286,7 +333,7 @@ func (h *Handler) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
 			LEFT JOIN match_events e  ON e.player_id = p.id
 			LEFT JOIN matches m       ON m.id = e.match_id
 			WHERE p.team_id = $2
-			GROUP BY p.id, p.first_name, p.last_name, p.is_active
+			GROUP BY p.id, p.first_name, p.last_name, p.jersey_number, p.is_active
 			ORDER BY goals DESC, assists DESC, p.last_name ASC`,
 			season, defaultTeamID,
 		)

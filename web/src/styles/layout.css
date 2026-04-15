@@ -437,6 +437,31 @@
   color: var(--color-text-secondary);
 }
 
+.event-item__delete {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+.event-item__delete:hover {
+  background-color: var(--color-error-subtle);
+  color: var(--color-error);
+}
+.event-item__delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* "Add event" inline button */
 .add-event-btn {
   display: flex;

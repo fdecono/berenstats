@@ -1,21 +1,22 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getLeaderboard } from '../api/players'
 import type { PlayerStats } from '../api/players'
 import { getSeasonOptions, DEFAULT_SEASON } from '../lib/seasons'
 
-type SortKey = 'goals' | 'assists' | 'matches_played' | 'yellow_cards' | 'red_cards' | 'mvp_wins' | 'mvp_points'
+type SortKey = 'goals' | 'assists' | 'matches_played' | 'yellow_cards' | 'red_cards' | 'mvp_wins'
 
 const SORT_OPTIONS: { key: SortKey; label: string; short: string }[] = [
   { key: 'goals',          label: 'Goals',    short: 'G' },
   { key: 'assists',        label: 'Assists',  short: 'A' },
   { key: 'matches_played', label: 'Games',    short: 'GP' },
   { key: 'mvp_wins',       label: 'MVP',      short: 'MVP' },
-  { key: 'mvp_points',     label: 'MVP pts',  short: 'Pts' },
 ]
 
 const SEASON_OPTIONS = getSeasonOptions(2)
 
 export default function StatsPage() {
+  const navigate = useNavigate()
   const [stats, setStats]       = useState<PlayerStats[]>([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
@@ -105,7 +106,6 @@ export default function StatsPage() {
             <span className="stats-table-header__col" title="Yellow cards">🟨</span>
             <span className="stats-table-header__col" title="Red cards">🟥</span>
             <span className="stats-table-header__col" title="MVP wins">⭐</span>
-            <span className="stats-table-header__col" title="MVP votes received">Pts</span>
           </div>
 
           <div className="list">
@@ -113,10 +113,21 @@ export default function StatsPage() {
               const initials = `${s.first_name[0] ?? ''}${s.last_name[0] ?? ''}`.toUpperCase()
               const isTop = i === 0 && (s[sortBy] as number) > 0
               return (
-                <div key={s.player_id} className={`stats-row${isTop ? ' stats-row--top' : ''}${!s.is_active ? ' stats-row--inactive' : ''}`}>
+                <div
+                  key={s.player_id}
+                  className={`stats-row${isTop ? ' stats-row--top' : ''}${!s.is_active ? ' stats-row--inactive' : ''}`}
+                  onClick={() => navigate(`/team/${s.player_id}`)}
+                  style={{ cursor: 'pointer' }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(`/team/${s.player_id}`) }}
+                >
                   <div className="stats-row__player">
                     <div className="player-card__avatar player-card__avatar--sm">{initials}</div>
-                    <span className="stats-row__name">{s.first_name} {s.last_name}</span>
+                    <span className="stats-row__name">
+                      {s.first_name} {s.last_name}
+                      {s.jersey_number != null && <span className="stats-row__jersey">#{s.jersey_number}</span>}
+                    </span>
                     {!s.is_active && <span className="stats-row__inactive-badge">Inactive</span>}
                   </div>
                   <span className={`stats-row__col${sortBy === 'matches_played' ? ' stats-row__col--active' : ''}`}>{s.matches_played}</span>
@@ -125,7 +136,6 @@ export default function StatsPage() {
                   <span className={`stats-row__col${sortBy === 'yellow_cards' ? ' stats-row__col--active' : ''}`}>{s.yellow_cards}</span>
                   <span className={`stats-row__col${sortBy === 'red_cards' ? ' stats-row__col--active' : ''}`}>{s.red_cards}</span>
                   <span className={`stats-row__col${sortBy === 'mvp_wins' ? ' stats-row__col--active' : ''}`}>{s.mvp_wins}</span>
-                  <span className={`stats-row__col${sortBy === 'mvp_points' ? ' stats-row__col--active' : ''}`}>{s.mvp_points}</span>
                 </div>
               )
             })}

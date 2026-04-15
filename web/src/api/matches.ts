@@ -140,6 +140,10 @@ export function createMatchEvent(id: number, body: CreateMatchEventBody): Promis
   return api.post<MatchEvent>(`/matches/${id}/events`, body)
 }
 
+export function deleteMatchEvent(matchId: number, eventId: number): Promise<void> {
+  return api.delete<void>(`/matches/${matchId}/events/${eventId}`)
+}
+
 export function getMatchRoster(id: number): Promise<MatchRosterResponse> {
   return api.get<MatchRosterResponse>(`/matches/${id}/roster`)
 }

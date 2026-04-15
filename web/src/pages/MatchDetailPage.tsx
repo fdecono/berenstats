@@ -4,7 +4,7 @@ const VOTER_TOKEN = crypto.randomUUID()
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
-  getMatch, getMatchEvents, updateMatch, deleteMatch, createMatchEvent,
+  getMatch, getMatchEvents, updateMatch, deleteMatch, createMatchEvent, deleteMatchEvent,
   getMatchRoster, setMatchRoster, getMVPVotes, submitMVPVote,
 } from '../api/matches'
 import type { Match, MatchEvent, MVPVotesResponse } from '../api/matches'
@@ -84,8 +84,10 @@ export default function MatchDetailPage() {
   const [eventMinute, setEventMinute]       = useState('')
   const [savingEvent, setSavingEvent]       = useState(false)
   const [eventError, setEventError]         = useState<string | null>(null)
+  const [deletingEventId, setDeletingEventId] = useState<number | null>(null)
 
   // Roster editing
+  const [rosterExpanded, setRosterExpanded]       = useState(false)
   const [editingRoster, setEditingRoster]       = useState(false)
   const [rosterSelectedIds, setRosterSelectedIds] = useState<Set<number>>(new Set())
   const [savingRoster, setSavingRoster]           = useState(false)
@@ -263,6 +265,21 @@ export default function MatchDetailPage() {
     }
   }
 
+  // ---- Delete event ----
+
+  async function handleDeleteEvent(eventId: number) {
+    if (!confirm('Delete this event?')) return
+    setDeletingEventId(eventId)
+    try {
+      await deleteMatchEvent(matchId, eventId)
+      await loadEvents()
+    } catch {
+      // silently ignore — user can retry
+    } finally {
+      setDeletingEventId(null)
+    }
+  }
+
   // ---- Display helpers ----
 
   const allPlayerMap = new Map(allPlayers.map(p => [p.id, `${p.first_name} ${p.last_name}`]))
@@ -372,83 +389,116 @@ export default function MatchDetailPage() {
       {/* Roster */}
       <div className="section" style={{ padding: '0 var(--space-4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2 className="section__title" style={{ marginBottom: 0 }}>
-            Roster <span style={{ fontWeight: 'normal', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
-              ({roster.length > 0 ? roster.length : allPlayers.filter(p => p.is_active).length})
-            </span>
-          </h2>
           <button
-            className="btn btn--ghost btn--sm"
-            style={{ fontSize: 'var(--text-xs)', padding: '4px 8px' }}
-            onClick={() => {
-              setRosterError(null)
-              if (editingRoster) {
-                setEditingRoster(false)
-              } else {
-                // If no roster set yet, pre-select all active players
-                if (roster.length === 0 && allPlayers.length > 0) {
-                  setRosterSelectedIds(new Set(allPlayers.filter(p => p.is_active).map(p => p.id)))
-                } else {
-                  setRosterSelectedIds(new Set(roster.map(p => p.id)))
-                }
-                setEditingRoster(true)
-              }
+            type="button"
+            onClick={() => !editingRoster && setRosterExpanded(!rosterExpanded)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
+              background: 'none', border: 'none', padding: 0, cursor: editingRoster ? 'default' : 'pointer',
+              color: 'var(--color-text-primary)', fontSize: 'var(--text-base)', fontWeight: 'var(--font-semibold)',
             }}
+            aria-expanded={rosterExpanded}
           >
-            {editingRoster ? 'Cancel' : 'Edit'}
+            <svg
+              width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+              style={{ transform: rosterExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.15s ease' }}
+              aria-hidden="true"
+            >
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+            <span>
+              Roster <span style={{ fontWeight: 'normal', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
+                ({roster.length > 0 ? roster.length : allPlayers.filter(p => p.is_active).length})
+              </span>
+            </span>
           </button>
+          {rosterExpanded && (
+            <button
+              className="btn btn--ghost btn--sm"
+              style={{ fontSize: 'var(--text-xs)', padding: '4px 8px' }}
+              onClick={() => {
+                setRosterError(null)
+                if (editingRoster) {
+                  setEditingRoster(false)
+                } else {
+                  // If no roster set yet, pre-select all active players
+                  if (roster.length === 0 && allPlayers.length > 0) {
+                    setRosterSelectedIds(new Set(allPlayers.filter(p => p.is_active).map(p => p.id)))
+                  } else {
+                    setRosterSelectedIds(new Set(roster.map(p => p.id)))
+                  }
+                  setEditingRoster(true)
+                }
+              }}
+            >
+              {editingRoster ? 'Cancel' : 'Edit'}
+            </button>
+          )}
         </div>
 
-        {editingRoster ? (
-          <div style={{ marginTop: 'var(--space-3)' }}>
-            <div className="roster-picker__grid">
-              {allPlayers.map(p => {
-                const selected = rosterSelectedIds.has(p.id)
-                const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`roster-chip${selected ? ' roster-chip--selected' : ''}`}
-                    onClick={() => toggleRosterPlayer(p.id)}
-                    aria-pressed={selected}
-                  >
-                    <span className="roster-chip__avatar">{initials}</span>
-                    <span className="roster-chip__name">{p.first_name} {p.last_name}</span>
-                    {p.jersey_number != null && <span className="roster-chip__jersey">#{p.jersey_number}</span>}
-                  </button>
-                )
-              })}
-            </div>
-            {rosterError && (
-              <p className="input-field__message input-field__message--error" role="alert" style={{ marginTop: 'var(--space-2)' }}>
-                {rosterError}
-              </p>
-            )}
-            <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-              <Button size="sm" loading={savingRoster} onClick={handleSaveRoster}>Save roster</Button>
-              <Button size="sm" variant="ghost" onClick={() => { setEditingRoster(false); setRosterError(null) }}>Cancel</Button>
-            </div>
-          </div>
-        ) : (
-          <div>
-            {roster.length === 0 && (
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)', marginBottom: 'var(--space-2)', fontStyle: 'italic' }}>
-                All active players (default)
-              </p>
-            )}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: roster.length === 0 ? 0 : 'var(--space-3)' }}>
-            {(roster.length > 0 ? roster : allPlayers.filter(p => p.is_active)).map(p => {
-              const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
-              return (
-                <div key={p.id} className="roster-badge">
-                  <span className="roster-badge__avatar">{initials}</span>
-                  <span className="roster-badge__name">{p.first_name} {p.last_name}</span>
+        {/* Collapsed summary */}
+        {!rosterExpanded && !editingRoster && (
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-1)', fontStyle: 'italic' }}>
+            {roster.length === 0 ? 'All active players (default)' : `${roster.length} player${roster.length !== 1 ? 's' : ''} selected`}
+          </p>
+        )}
+
+        {/* Expanded view */}
+        {rosterExpanded && (
+          <>
+            {editingRoster ? (
+              <div style={{ marginTop: 'var(--space-3)' }}>
+                <div className="roster-picker__grid">
+                  {allPlayers.map(p => {
+                    const selected = rosterSelectedIds.has(p.id)
+                    const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`roster-chip${selected ? ' roster-chip--selected' : ''}`}
+                        onClick={() => toggleRosterPlayer(p.id)}
+                        aria-pressed={selected}
+                      >
+                        <span className="roster-chip__avatar">{initials}</span>
+                        <span className="roster-chip__name">{p.first_name} {p.last_name}</span>
+                        {p.jersey_number != null && <span className="roster-chip__jersey">#{p.jersey_number}</span>}
+                      </button>
+                    )
+                  })}
                 </div>
-              )
-            })}
-          </div>
-          </div>
+                {rosterError && (
+                  <p className="input-field__message input-field__message--error" role="alert" style={{ marginTop: 'var(--space-2)' }}>
+                    {rosterError}
+                  </p>
+                )}
+                <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+                  <Button size="sm" loading={savingRoster} onClick={handleSaveRoster}>Save roster</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setEditingRoster(false); setRosterError(null) }}>Cancel</Button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                {roster.length === 0 && (
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-2)', marginBottom: 'var(--space-2)', fontStyle: 'italic' }}>
+                    All active players (default)
+                  </p>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: roster.length === 0 ? 0 : 'var(--space-3)' }}>
+                  {(roster.length > 0 ? roster : allPlayers.filter(p => p.is_active)).map(p => {
+                    const initials = `${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase()
+                    return (
+                      <div key={p.id} className="roster-badge">
+                        <span className="roster-badge__avatar">{initials}</span>
+                        <span className="roster-badge__name">{p.first_name} {p.last_name}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -475,6 +525,14 @@ export default function MatchDetailPage() {
                   <span className="event-item__type">
                     {ev.event_type === 'goal' ? 'Goal' : ev.event_type === 'yellow_card' ? 'Yellow' : 'Red'}
                   </span>
+                  <button
+                    className="event-item__delete"
+                    onClick={() => handleDeleteEvent(ev.id)}
+                    disabled={deletingEventId === ev.id}
+                    aria-label="Delete event"
+                  >
+                    {deletingEventId === ev.id ? '…' : '×'}
+                  </button>
                 </div>
 
                 {assistsByGoal.get(ev.id)?.map((assist) => (
@@ -484,6 +542,14 @@ export default function MatchDetailPage() {
                     </span>
                     <span className="event-item__player">{getPlayerName(assist.player_id)}</span>
                     <span className="event-item__type">Assist</span>
+                    <button
+                      className="event-item__delete"
+                      onClick={() => handleDeleteEvent(assist.id)}
+                      disabled={deletingEventId === assist.id}
+                      aria-label="Delete assist"
+                    >
+                      {deletingEventId === assist.id ? '…' : '×'}
+                    </button>
                   </div>
                 ))}
               </div>

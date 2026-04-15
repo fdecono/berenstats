@@ -902,6 +902,13 @@
   white-space: nowrap;
 }
 
+.stats-row__jersey {
+  margin-left: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-normal);
+  color: var(--color-text-muted);
+}
+
 .stats-row__inactive-badge {
   flex-shrink: 0;
   font-size: 10px;

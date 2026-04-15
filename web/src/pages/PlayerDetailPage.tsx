@@ -2,8 +2,12 @@ import { useState, useEffect, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getPlayer, getPlayerStats, updatePlayer, deletePlayer } from '../api/players'
 import type { Player, PlayerStats } from '../api/players'
+import { getSeasonOptions, DEFAULT_SEASON } from '../lib/seasons'
 import Button from '../components/Button'
 import Input from '../components/Input'
+
+const ALL_SEASONS = ''
+const SEASON_OPTIONS = [{ value: ALL_SEASONS, label: 'All seasons' }, ...getSeasonOptions(2).map(s => ({ value: s, label: s }))]
 
 export default function PlayerDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -14,6 +18,8 @@ export default function PlayerDetailPage() {
   const [stats, setStats]         = useState<PlayerStats | null>(null)
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState<string | null>(null)
+  const [season, setSeason]       = useState(DEFAULT_SEASON)
+  const [statsLoading, setStatsLoading] = useState(false)
 
   // Edit state
   const [editing, setEditing]         = useState(false)
@@ -30,7 +36,7 @@ export default function PlayerDetailPage() {
     setLoading(true)
     Promise.all([
       getPlayer(playerId),
-      getPlayerStats(playerId),
+      getPlayerStats(playerId, season),
     ])
       .then(([p, s]) => {
         setPlayer(p)
@@ -42,6 +48,16 @@ export default function PlayerDetailPage() {
       .catch(() => setError('Could not load player'))
       .finally(() => setLoading(false))
   }, [playerId])
+
+  // Reload stats when season changes (after initial load)
+  useEffect(() => {
+    if (!playerId || loading) return
+    setStatsLoading(true)
+    getPlayerStats(playerId, season)
+      .then(setStats)
+      .catch(() => {})
+      .finally(() => setStatsLoading(false))
+  }, [season])
 
   async function handleSave(e: FormEvent) {
     e.preventDefault()
@@ -214,36 +230,65 @@ export default function PlayerDetailPage() {
         )}
 
         {/* Season stats */}
-        {!editing && stats && (
-          <div className="stats-grid" style={{ marginTop: 'var(--space-6)' }}>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.matches_played}</span>
-              <span className="stat-tile__label">Games</span>
+        {!editing && (
+          <div style={{ marginTop: 'var(--space-6)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
+              <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 'var(--font-semibold)', color: 'var(--color-text-primary)', margin: 0 }}>
+                Season Stats
+              </h3>
+              <select
+                className="player-select"
+                style={{ width: 'auto', fontSize: 'var(--text-sm)', padding: '4px 28px 4px 10px' }}
+                value={season}
+                onChange={e => setSeason(e.target.value)}
+              >
+                {SEASON_OPTIONS.map(s => (
+                  <option key={s.value || 'all'} value={s.value}>{s.label}</option>
+                ))}
+              </select>
             </div>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.goals}</span>
-              <span className="stat-tile__label">Goals</span>
-            </div>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.assists}</span>
-              <span className="stat-tile__label">Assists</span>
-            </div>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.yellow_cards}</span>
-              <span className="stat-tile__label">🟨</span>
-            </div>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.red_cards}</span>
-              <span className="stat-tile__label">🟥</span>
-            </div>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.mvp_wins}</span>
-              <span className="stat-tile__label">MVP ⭐</span>
-            </div>
-            <div className="stat-tile">
-              <span className="stat-tile__value">{stats.mvp_points}</span>
-              <span className="stat-tile__label">MVP pts</span>
-            </div>
+            {statsLoading ? (
+              <div className="stats-grid">
+                {[1, 2, 3, 4, 5, 6, 7].map(i => (
+                  <div key={i} className="skeleton-card" style={{ height: 64 }} />
+                ))}
+              </div>
+            ) : stats ? (
+              <div className="stats-grid">
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.matches_played}</span>
+                  <span className="stat-tile__label">Games</span>
+                </div>
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.goals}</span>
+                  <span className="stat-tile__label">Goals</span>
+                </div>
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.assists}</span>
+                  <span className="stat-tile__label">Assists</span>
+                </div>
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.yellow_cards}</span>
+                  <span className="stat-tile__label">🟨</span>
+                </div>
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.red_cards}</span>
+                  <span className="stat-tile__label">🟥</span>
+                </div>
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.mvp_wins}</span>
+                  <span className="stat-tile__label">MVP ⭐</span>
+                </div>
+                <div className="stat-tile">
+                  <span className="stat-tile__value">{stats.mvp_points}</span>
+                  <span className="stat-tile__label">MVP pts</span>
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                No stats for this season.
+              </p>
+            )}
           </div>
         )}
 

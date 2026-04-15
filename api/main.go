@@ -86,6 +86,7 @@ func main() {
 				r.Delete("/{id}", h.DeleteMatch)
 				r.Get("/{id}/events", h.GetMatchEvents)
 				r.Post("/{id}/events", h.CreateMatchEvent)
+				r.Delete("/{id}/events/{eventId}", h.DeleteMatchEvent)
 				r.Get("/{id}/roster", h.GetMatchRoster)
 				r.Put("/{id}/roster", h.SetMatchRoster)
 				r.Get("/{id}/mvp", h.GetMVPVotes)

@@ -82,6 +82,7 @@ type PlayerStats struct {
 	PlayerID      int64  `db:"player_id" json:"player_id"`
 	FirstName     string `db:"first_name" json:"first_name"`
 	LastName      string `db:"last_name" json:"last_name"`
+	JerseyNumber  *int   `db:"jersey_number" json:"jersey_number"`
 	IsActive      bool   `db:"is_active" json:"is_active"`
 	Season        string `db:"season" json:"season"`
 	MatchesPlayed int    `db:"matches_played" json:"matches_played"`

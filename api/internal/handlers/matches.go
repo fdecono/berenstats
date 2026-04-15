@@ -301,6 +301,36 @@ func (h *Handler) CreateMatchEvent(w http.ResponseWriter, r *http.Request) {
 	h.JSON(w, http.StatusCreated, event)
 }
 
+// DeleteMatchEvent DELETE /api/matches/{matchId}/events/{eventId}
+func (h *Handler) DeleteMatchEvent(w http.ResponseWriter, r *http.Request) {
+	matchID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid match ID")
+		return
+	}
+	eventID, err := strconv.ParseInt(chi.URLParam(r, "eventId"), 10, 64)
+	if err != nil {
+		h.Error(w, http.StatusBadRequest, "Invalid event ID")
+		return
+	}
+
+	// Delete the event (and any linked assists via CASCADE)
+	res, err := h.db.Exec("DELETE FROM match_events WHERE id = $1 AND match_id = $2", eventID, matchID)
+	if err != nil {
+		h.Error(w, http.StatusInternalServerError, "Failed to delete event")
+		return
+	}
+	if rows, _ := res.RowsAffected(); rows == 0 {
+		h.Error(w, http.StatusNotFound, "Event not found")
+		return
+	}
+
+	// Refresh stats view synchronously
+	h.db.Exec(`REFRESH MATERIALIZED VIEW player_season_stats`) //nolint:errcheck
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // GetMatchRoster GET /api/matches/{id}/roster
 func (h *Handler) GetMatchRoster(w http.ResponseWriter, r *http.Request) {
 	matchID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)

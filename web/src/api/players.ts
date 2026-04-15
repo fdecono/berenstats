@@ -17,6 +17,7 @@ export interface PlayerStats {
   player_id: number
   first_name: string
   last_name: string
+  jersey_number: number | null
   is_active: boolean
   season: string
   matches_played: number
