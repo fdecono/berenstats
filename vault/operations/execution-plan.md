@@ -3,7 +3,7 @@ title: Execution Plan
 type: execution-plan
 current-phase: "Phase 0 — MVP (Bug-fix & polish)"
 last-updated: 2026-04-15
-last-session: 2026-04-15-01
+last-session: 2026-04-15-02
 ---
 
 # Execution Plan
@@ -69,7 +69,32 @@ last-session: 2026-04-15-01
 ### Previously noted (still open)
 - Google OAuth (task 0.5) — unblocks B.5 and Phase 1 features
 
-## Session 11 Progress (2026-04-15)
+## Session 12 Progress (2026-04-15-02)
+Completed:
+- **Blank page root cause fixed**: Match detail page crash on matches without MVP votes
+  - Initial hypothesis: `omitempty` on event_time causing issues → removed event_time entirely (migration 012)
+  - Actual root cause: Line 581 MatchDetailPage.tsx accessing `mvpData.tally.length` without null check
+  - API returns `{"tally": null, "total_votes": 0}` when no votes exist
+  - Fixed by updating MVPVotesResponse interface to `tally: MVPVoteTally[] | null` and adding null guard
+  - Commit: 4be4731
+- **event_time feature removed** (user decision: won't track match timing)
+  - Migration 012: dropped event_time column from match_events
+  - Removed from Go models (MatchEvent, CreateMatchEventRequest)
+  - Removed from TypeScript interfaces and UI (minute input field)
+  - Updated handlers to remove event_time from queries and inserts
+  - Commit: dab1276
+- **matches_played counting bug fixed**: Players in roster showing 0 matches
+  - Root cause: Materialized view counted matches via match_events (only players with events counted)
+  - Migration 013: Rewrote player_season_stats to join through match_players first
+  - Players now counted when in roster, even without recorded events
+  - Changed: `COUNT(DISTINCT e.match_id)` → `COUNT(DISTINCT mp.match_id)`
+- **Season filters added**:
+  - Stats page: Added "All seasons" option to existing season selector
+  - Matches page: Added new season filter dropdown with client-side filtering
+  - Empty state for filtered results with "Show all seasons" button
+  - Commit: 9cff576
+
+## Session 11 Progress (2026-04-15-01)
 Completed:
 - **B.3 done**: Roster section now collapsible — starts collapsed by default with chevron toggle
   - Collapsed state shows summary: "All active players (default)" or "X players selected"
@@ -88,11 +113,6 @@ Completed:
   - API endpoint: `DELETE /api/matches/:id/events/:eventId`
   - Loading state shows "…" during deletion
 - **Verified**: All 4 backlog tasks (B.3, B.6, B.7, B.8) already implemented in working directory
-- **Blank page bug fixed**: Match detail page going blank for manually created matches
-  - Root cause: `omitempty` tag on `MatchEvent.EventTime` caused field to be omitted when null
-  - TypeScript expected `event_time: number | null` (always present), got `undefined`, breaking rendering
-  - Fixed by removing `omitempty` from `player_id` and `event_time` fields in `models.go`
-  - Fields now serialize as `null` when not set, matching TypeScript expectations
 
 ## Session 10 Progress (2026-04-12)
 Completed:
@@ -117,7 +137,8 @@ Completed:
 - Stats mismatch: events in matches with no season landed in `''` bucket invisible to leaderboard; fixed by migration 010 season backfill + synchronous mat view refresh
 - Roster showing "No players in roster" despite active players existing: display now falls back to active player list when match_players is empty
 - Migration 011 PostgreSQL initdb crash: correlated subquery referencing outer WITH clause CTE not valid inside `CREATE MATERIALIZED VIEW`; rewritten with pre-aggregated CTE JOINs
-- Blank page on match detail for manually created matches: `omitempty` on MatchEvent fields caused JSON to omit null values instead of serializing as null; TypeScript expected fields always present; fixed by removing omitempty tags
+- Blank page on match detail: MVP vote tally accessed without null check (line 581 MatchDetailPage.tsx); API returns `{"tally": null}` when no votes; fixed with interface update `tally: MVPVoteTally[] | null` and null guard
+- Players in roster showing 0 matches: materialized view joined through match_events, not match_players; migration 013 rewrote view to count roster appearances instead of event participation
 
 ## Session 9 Progress (2026-04-10)
 Completed:
