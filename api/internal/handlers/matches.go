@@ -246,8 +246,8 @@ func (h *Handler) GetMatchEvents(w http.ResponseWriter, r *http.Request) {
 
 	var events []models.MatchEvent
 	if err := h.db.Select(&events,
-		`SELECT id, match_id, player_id, event_type, event_time, goal_event_id, created_at
-		 FROM match_events WHERE match_id = $1 ORDER BY event_time ASC NULLS LAST, created_at ASC`, id,
+		`SELECT id, match_id, player_id, event_type, goal_event_id, created_at
+		 FROM match_events WHERE match_id = $1 ORDER BY created_at ASC`, id,
 	); err != nil {
 		h.Error(w, http.StatusInternalServerError, "Failed to fetch events")
 		return
@@ -284,10 +284,10 @@ func (h *Handler) CreateMatchEvent(w http.ResponseWriter, r *http.Request) {
 
 	var event models.MatchEvent
 	if err := h.db.QueryRowx(
-		`INSERT INTO match_events (match_id, player_id, event_type, event_time, goal_event_id)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id, match_id, player_id, event_type, event_time, goal_event_id, created_at`,
-		matchID, req.PlayerID, req.EventType, req.EventTime, req.GoalEventID,
+		`INSERT INTO match_events (match_id, player_id, event_type, goal_event_id)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id, match_id, player_id, event_type, goal_event_id, created_at`,
+		matchID, req.PlayerID, req.EventType, req.GoalEventID,
 	).StructScan(&event); err != nil {
 		h.Error(w, http.StatusInternalServerError, "Failed to create event: "+err.Error())
 		return

@@ -81,7 +81,6 @@ export default function MatchDetailPage() {
   const [goalPlayerId, setGoalPlayerId]     = useState<number | ''>('')
   const [addAssist, setAddAssist]           = useState(false)
   const [assistPlayerId, setAssistPlayerId] = useState<number | ''>('')
-  const [eventMinute, setEventMinute]       = useState('')
   const [savingEvent, setSavingEvent]       = useState(false)
   const [eventError, setEventError]         = useState<string | null>(null)
   const [deletingEventId, setDeletingEventId] = useState<number | null>(null)
@@ -201,7 +200,6 @@ export default function MatchDetailPage() {
     setGoalPlayerId('')
     setAddAssist(false)
     setAssistPlayerId('')
-    setEventMinute('')
     setEventError(null)
     setPanelOpen(true)
   }
@@ -221,19 +219,15 @@ export default function MatchDetailPage() {
     setEventError(null)
     setSavingEvent(true)
     try {
-      const minute = eventMinute ? Number(eventMinute) : undefined
-
       const createdEvent = await createMatchEvent(matchId, {
         player_id:  Number(goalPlayerId),
         event_type: eventType,
-        event_time: minute,
       })
 
       if (eventType === 'goal' && addAssist && assistPlayerId) {
         await createMatchEvent(matchId, {
           player_id:    Number(assistPlayerId),
           event_type:   'assist',
-          event_time:   minute,
           goal_event_id: createdEvent.id,
         })
       }
@@ -515,9 +509,6 @@ export default function MatchDetailPage() {
             {topLevelEvents.map((ev) => (
               <div key={ev.id}>
                 <div className="event-item">
-                  <span className="event-item__minute">
-                    {ev.event_time != null ? `${ev.event_time}'` : '–'}
-                  </span>
                   <span className={`event-item__icon event-item__icon--${ev.event_type === 'yellow_card' ? 'yellow' : ev.event_type === 'red_card' ? 'red' : ev.event_type}`}>
                     {EVENT_ICONS[ev.event_type]}
                   </span>
@@ -645,19 +636,6 @@ export default function MatchDetailPage() {
                   <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>
                 ))}
               </select>
-            </div>
-
-            <div className="input-field">
-              <span className="input-field__label">Minute (optional)</span>
-              <input
-                type="number"
-                min="1"
-                max="120"
-                className="input-field__input"
-                placeholder="e.g. 45"
-                value={eventMinute}
-                onChange={(e) => setEventMinute(e.target.value)}
-              />
             </div>
 
             {eventType === 'goal' && (

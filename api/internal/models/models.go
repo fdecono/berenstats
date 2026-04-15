@@ -51,8 +51,7 @@ type MatchEvent struct {
 	ID          int64     `db:"id" json:"id"`
 	MatchID     int64     `db:"match_id" json:"match_id"`
 	PlayerID    *int64    `db:"player_id" json:"player_id"`
-	EventType   string    `db:"event_type" json:"event_type"`     // goal, assist, yellow_card, red_card
-	EventTime   *int      `db:"event_time" json:"event_time"`     // minute of the match
+	EventType   string    `db:"event_type" json:"event_type"`                 // goal, assist, yellow_card, red_card
 	GoalEventID *int64    `db:"goal_event_id" json:"goal_event_id,omitempty"` // assist → parent goal
 	CreatedAt   time.Time `db:"created_at" json:"created_at"`
 }
@@ -124,8 +123,7 @@ type UpdateMatchRequest struct {
 
 type CreateMatchEventRequest struct {
 	PlayerID    int64  `json:"player_id"`
-	EventType   string `json:"event_type"` // goal, assist, yellow_card, red_card
-	EventTime   *int   `json:"event_time,omitempty"`
+	EventType   string `json:"event_type"`              // goal, assist, yellow_card, red_card
 	GoalEventID *int64 `json:"goal_event_id,omitempty"` // required when event_type == "assist"
 }
 

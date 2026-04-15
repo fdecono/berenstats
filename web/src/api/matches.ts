@@ -24,7 +24,6 @@ export interface MatchEvent {
   match_id: number
   player_id: number | null
   event_type: 'goal' | 'assist' | 'yellow_card' | 'red_card'
-  event_time: number | null
   goal_event_id?: number  // set on assist events — references the parent goal event
   created_at: string
 }
@@ -90,7 +89,6 @@ export interface UpdateMatchBody {
 export interface CreateMatchEventBody {
   player_id: number
   event_type: 'goal' | 'assist' | 'yellow_card' | 'red_card'
-  event_time?: number
   goal_event_id?: number  // required when event_type === 'assist'
 }
 
