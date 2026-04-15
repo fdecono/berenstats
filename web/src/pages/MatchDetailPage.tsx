@@ -357,7 +357,7 @@ export default function MatchDetailPage() {
                 </div>
               ) : (
                 <span className="match-detail__score">
-                  {match.home_score}<span className="match-detail__score-separator"> – </span>{match.away_score}
+                  {homeScore}<span className="match-detail__score-separator"> – </span>{match.away_score}
                 </span>
               )}
             </div>
