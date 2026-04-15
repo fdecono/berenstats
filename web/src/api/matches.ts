@@ -37,7 +37,7 @@ export interface MVPVoteTally {
 
 export interface MVPVotesResponse {
   match_id: number
-  tally: MVPVoteTally[]
+  tally: MVPVoteTally[] | null
   total_votes: number
 }
 

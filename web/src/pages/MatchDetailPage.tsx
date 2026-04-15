@@ -578,7 +578,7 @@ export default function MatchDetailPage() {
             </button>
           </div>
 
-          {mvpData && mvpData.tally.length > 0 ? (
+          {mvpData && mvpData.tally && mvpData.tally.length > 0 ? (
             <div style={{ marginTop: 'var(--space-3)' }}>
               {mvpData.tally.map((t, i) => (
                 <div key={t.player_id} className="mvp-row">
