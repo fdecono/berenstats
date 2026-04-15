@@ -20,6 +20,20 @@ const matchCols = `id, home_team_id, away_team_id, opponent,
 	match_date, season, status, home_score, away_score,
 	created_at, updated_at`
 
+// recalculateHomeScore updates a match's home_score to match the count of goal events
+func (h *Handler) recalculateHomeScore(matchID int64) error {
+	_, err := h.db.Exec(`
+		UPDATE matches
+		SET home_score = (
+			SELECT COUNT(*)
+			FROM match_events
+			WHERE match_id = $1 AND event_type = 'goal'
+		)
+		WHERE id = $1
+	`, matchID)
+	return err
+}
+
 // ListMatches GET /api/matches?status=&season=&page=&limit=
 func (h *Handler) ListMatches(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -184,11 +198,7 @@ func (h *Handler) UpdateMatch(w http.ResponseWriter, r *http.Request) {
 
 		// Refresh materialized view when status changes (especially on complete).
 	}
-	if req.HomeScore != nil {
-		sets = append(sets, "home_score = $"+strconv.Itoa(idx))
-		args = append(args, *req.HomeScore)
-		idx++
-	}
+	// home_score is auto-calculated from goal events — not user-editable
 	if req.AwayScore != nil {
 		sets = append(sets, "away_score = $"+strconv.Itoa(idx))
 		args = append(args, *req.AwayScore)
@@ -293,6 +303,14 @@ func (h *Handler) CreateMatchEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Recalculate home_score if this was a goal event
+	if req.EventType == "goal" {
+		if err := h.recalculateHomeScore(matchID); err != nil {
+			// Log but don't fail — event was created successfully
+			fmt.Printf("Warning: failed to recalculate home_score for match %d: %v\n", matchID, err)
+		}
+	}
+
 	// Refresh stats view synchronously so the leaderboard is up to date
 	// the moment the client receives this response and navigates to /stats.
 	// Non-concurrent is fine: for a ~10-player team this completes in <10ms.
@@ -323,6 +341,11 @@ func (h *Handler) DeleteMatchEvent(w http.ResponseWriter, r *http.Request) {
 	if rows, _ := res.RowsAffected(); rows == 0 {
 		h.Error(w, http.StatusNotFound, "Event not found")
 		return
+	}
+
+	// Recalculate home_score (in case a goal was deleted)
+	if err := h.recalculateHomeScore(matchID); err != nil {
+		fmt.Printf("Warning: failed to recalculate home_score for match %d: %v\n", matchID, err)
 	}
 
 	// Refresh stats view synchronously

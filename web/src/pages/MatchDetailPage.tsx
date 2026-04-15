@@ -101,6 +101,8 @@ export default function MatchDetailPage() {
   const loadEvents = useCallback(async () => {
     const resp = await getMatchEvents(matchId)
     setEvents(resp.events)
+    // Recalculate home score from goal events
+    setHomeScore(resp.events.filter(e => e.event_type === 'goal').length)
   }, [matchId])
 
   const loadMvp = useCallback(async () => {
@@ -120,7 +122,8 @@ export default function MatchDetailPage() {
           getMatchEvents(matchId),
         ])
         setMatch(m)
-        setHomeScore(m.home_score)
+        // home_score calculated from goal events
+        setHomeScore(evResp.events.filter(e => e.event_type === 'goal').length)
         setAwayScore(m.away_score)
         setEvents(evResp.events)
 
@@ -152,7 +155,8 @@ export default function MatchDetailPage() {
     if (!match) return
     setSavingScore(true)
     try {
-      const updated = await updateMatch(matchId, { status: 'completed', home_score: homeScore, away_score: awayScore })
+      // home_score is auto-calculated from goal events on backend
+      const updated = await updateMatch(matchId, { status: 'completed', away_score: awayScore })
       setMatch(updated)
       setEditingScore(false)
       // Load MVP data now that match is complete
@@ -323,11 +327,12 @@ export default function MatchDetailPage() {
 
   const { variant, label } = statusBadge(match.status)
 
-  const scoreInput = (val: number, set: (n: number) => void) => (
+  const scoreInput = (val: number, set: (n: number) => void, disabled = false) => (
     <input
       type="number" min="0" max="99" value={val}
       onChange={(e) => set(Number(e.target.value))}
-      style={{ width: 52, textAlign: 'center', fontSize: 'var(--text-2xl)', fontWeight: 'var(--font-bold)', background: 'var(--color-bg-elevated-2)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)', padding: '4px 8px' }}
+      disabled={disabled}
+      style={{ width: 52, textAlign: 'center', fontSize: 'var(--text-2xl)', fontWeight: 'var(--font-bold)', background: disabled ? 'var(--color-bg-base)' : 'var(--color-bg-elevated-2)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', color: disabled ? 'var(--color-text-secondary)' : 'var(--color-text-primary)', padding: '4px 8px', cursor: disabled ? 'not-allowed' : 'auto', opacity: disabled ? 0.6 : 1 }}
     />
   )
 
@@ -346,7 +351,7 @@ export default function MatchDetailPage() {
             <div>
               {editingScore ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {scoreInput(homeScore, setHomeScore)}
+                  {scoreInput(homeScore, setHomeScore, true)}
                   <span className="match-detail__score-separator">–</span>
                   {scoreInput(awayScore, setAwayScore)}
                 </div>

@@ -81,73 +81,73 @@ DECLARE
 BEGIN
 
 -- ── Match 1: vs. Los Pumas 3-1 ───────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m1, p_federico,  'goal',        12),
-  (m1, p_diego,     'goal',        34),
-  (m1, p_agustin,   'assist',      34),
-  (m1, p_martin,    'goal',        67),
-  (m1, p_sebastian, 'yellow_card', 55);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m1, p_federico,  'goal'),
+  (m1, p_diego,     'goal'),
+  (m1, p_agustin,   'assist'),
+  (m1, p_martin,    'goal'),
+  (m1, p_sebastian, 'yellow_card');
 
 -- ── Match 2: vs. El Tigre 2-2 ────────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m2, p_diego,    'goal',   20),
-  (m2, p_federico, 'assist', 20),
-  (m2, p_agustin,  'goal',   78);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m2, p_diego,    'goal'),
+  (m2, p_federico, 'assist'),
+  (m2, p_agustin,  'goal');
 
 -- ── Match 3: vs. Los Lobos 4-0 ───────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m3, p_diego,    'goal',   10),
-  (m3, p_federico, 'goal',   25),
-  (m3, p_agustin,  'assist', 25),
-  (m3, p_martin,   'goal',   45),
-  (m3, p_gonzalo,  'assist', 45),
-  (m3, p_lucas,    'goal',   72);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m3, p_diego,    'goal'),
+  (m3, p_federico, 'goal'),
+  (m3, p_agustin,  'assist'),
+  (m3, p_martin,   'goal'),
+  (m3, p_gonzalo,  'assist'),
+  (m3, p_lucas,    'goal');
 
 -- ── Match 4: vs. Atlético Central 1-2 ────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m4, p_francisco, 'goal',        60),
-  (m4, p_martin,    'assist',      60),
-  (m4, p_ramiro,    'yellow_card', 85);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m4, p_francisco, 'goal'),
+  (m4, p_martin,    'assist'),
+  (m4, p_ramiro,    'yellow_card');
 
 -- ── Match 5: vs. Los Leones 2-0 ──────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m5, p_diego,   'goal',   30),
-  (m5, p_martin,  'assist', 30),
-  (m5, p_agustin, 'goal',   55),
-  (m5, p_lucas,   'assist', 55);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m5, p_diego,   'goal'),
+  (m5, p_martin,  'assist'),
+  (m5, p_agustin, 'goal'),
+  (m5, p_lucas,   'assist');
 
 -- ── Match 6: vs. FC Estrella 1-1 ─────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m6, p_federico, 'goal',   40),
-  (m6, p_gonzalo,  'assist', 40);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m6, p_federico, 'goal'),
+  (m6, p_gonzalo,  'assist');
 
 -- ── Match 7: vs. Los Osos 3-2 ────────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m7, p_diego,     'goal',        15),
-  (m7, p_martin,    'goal',        50),
-  (m7, p_agustin,   'assist',      50),
-  (m7, p_federico,  'goal',        80),
-  (m7, p_martin,    'assist',      80),
-  (m7, p_sebastian, 'yellow_card', 70);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m7, p_diego,     'goal'),
+  (m7, p_martin,    'goal'),
+  (m7, p_agustin,   'assist'),
+  (m7, p_federico,  'goal'),
+  (m7, p_martin,    'assist'),
+  (m7, p_sebastian, 'yellow_card');
 
 -- ── Match 8: vs. Deportivo Norte 2-1 ─────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m8, p_lucas,     'goal',   22),
-  (m8, p_sebastian, 'goal',   60),
-  (m8, p_matias,    'assist', 60);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m8, p_lucas,     'goal'),
+  (m8, p_sebastian, 'goal'),
+  (m8, p_matias,    'assist');
 
 -- ── Match 9: vs. Real Sur 0-2 (loss, no goals) ───────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m9, p_francisco, 'yellow_card', 30),
-  (m9, p_sebastian, 'red_card',    78);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m9, p_francisco, 'yellow_card'),
+  (m9, p_sebastian, 'red_card');
 
 -- ── Match 10: vs. Club Rojo 3-0 ──────────────────────────────────────────────
-INSERT INTO match_events (match_id, player_id, event_type, event_time) VALUES
-  (m10, p_federico, 'goal',   18),
-  (m10, p_agustin,  'assist', 18),
-  (m10, p_diego,    'goal',   35),
-  (m10, p_martin,   'assist', 35),
-  (m10, p_agustin,  'goal',   88);
+INSERT INTO match_events (match_id, player_id, event_type) VALUES
+  (m10, p_federico, 'goal'),
+  (m10, p_agustin,  'assist'),
+  (m10, p_diego,    'goal'),
+  (m10, p_martin,   'assist'),
+  (m10, p_agustin,  'goal');
 
 END $$;
 
