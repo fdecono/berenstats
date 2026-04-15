@@ -13,7 +13,8 @@ const SORT_OPTIONS: { key: SortKey; label: string; short: string }[] = [
   { key: 'mvp_wins',       label: 'MVP',      short: 'MVP' },
 ]
 
-const SEASON_OPTIONS = getSeasonOptions(2)
+const ALL_SEASONS = ''
+const SEASON_OPTIONS = [{ value: ALL_SEASONS, label: 'All seasons' }, ...getSeasonOptions(2).map(s => ({ value: s, label: s }))]
 
 export default function StatsPage() {
   const navigate = useNavigate()
@@ -52,7 +53,7 @@ export default function StatsPage() {
           onChange={e => setSeason(e.target.value)}
         >
           {SEASON_OPTIONS.map(s => (
-            <option key={s} value={s}>{s}</option>
+            <option key={s.value || 'all'} value={s.value}>{s.label}</option>
           ))}
         </select>
       </div>
