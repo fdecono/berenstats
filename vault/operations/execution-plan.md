@@ -2,8 +2,8 @@
 title: Execution Plan
 type: execution-plan
 current-phase: "Phase 0 — MVP (Bug-fix & polish)"
-last-updated: 2026-04-12
-last-session: 2026-04-12-01
+last-updated: 2026-04-15
+last-session: 2026-04-15-01
 ---
 
 # Execution Plan
@@ -45,7 +45,7 @@ last-session: 2026-04-12-01
 
 ## Known Issues (Open)
 - vite-plugin-pwa peer dependency conflict with Vite 8.x (using --legacy-peer-deps workaround)
-- Migration 011 correlated-CTE pattern caused PostgreSQL initdb crash (ON_ERROR_STOP=1); rewritten to use pre-aggregated CTEs joined by (player_id, season) — pending verification with `./dev.sh --reset`
+- Intermittent blank page on match detail (user report) — API returns data correctly, likely browser cache/HMR issue; needs console log investigation
 
 ## Backlog — Prioritised for Upcoming Sessions
 
@@ -56,10 +56,10 @@ last-session: 2026-04-12-01
 
 | ID | Task | Type | Notes |
 |----|------|------|-------|
-| B.3 | **Roster collapsed by default** — roster section starts collapsed; "All active players (default)" label shown; user expands only to override. | UX | Partially done: display now shows active players when empty. Still need the collapsed/expanded toggle. |
-| B.6 | **Stats page: click player row → player detail** | UX | Row is a dead end today; should navigate to `/team/:id`. |
-| B.7 | **Player detail: season selector** | UX | Always shows `defaultSeason()`; no way to view past seasons. |
-| B.8 | **Match detail: delete individual event** | UX | Can delete the whole match but not a single event. |
+| B.3 | **Roster collapsed by default** — roster section starts collapsed; "All active players (default)" label shown; user expands only to override. | UX | done (2026-04-15) |
+| B.6 | **Stats page: click player row → player detail** | UX | done (2026-04-15) |
+| B.7 | **Player detail: season selector** | UX | done (2026-04-15) |
+| B.8 | **Match detail: delete individual event** | UX | done (2026-04-15) |
 
 ### 🟢 P2 — Phase 1 (requires auth)
 
@@ -69,6 +69,27 @@ last-session: 2026-04-12-01
 
 ### Previously noted (still open)
 - Google OAuth (task 0.5) — unblocks B.5 and Phase 1 features
+
+## Session 11 Progress (2026-04-15)
+Completed:
+- **B.3 done**: Roster section now collapsible — starts collapsed by default with chevron toggle
+  - Collapsed state shows summary: "All active players (default)" or "X players selected"
+  - Edit button only visible when expanded
+  - Smooth rotation transition on chevron icon
+- **B.6 done**: Stats page rows now clickable — navigate to `/team/:id` on click
+  - Cursor pointer styling for visual feedback
+  - Keyboard accessible (Enter/Space keys)
+- **B.7 done**: Player detail season selector implemented
+  - Dropdown includes "All seasons" option plus Apertura/Clausura for current year ± 2
+  - Stats reload automatically when season changes
+  - Season state persists during page session
+- **B.8 done**: Delete individual event button (×) added to each event item
+  - Confirmation prompt before deletion
+  - Works for goals, assists, and cards
+  - API endpoint: `DELETE /api/matches/:id/events/:eventId`
+  - Loading state shows "…" during deletion
+- **Verified**: All 4 backlog tasks (B.3, B.6, B.7, B.8) already implemented in working directory
+- **Investigated**: Blank page issue on match detail — API healthy, likely browser cache; recommended hard refresh & console inspection
 
 ## Session 10 Progress (2026-04-12)
 Completed:

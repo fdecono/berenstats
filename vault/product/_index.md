@@ -3,7 +3,7 @@ title: Product Overview
 type: index
 category: product
 status: in-progress
-last-updated: 2026-04-10
+last-updated: 2026-04-15
 ---
 
 # Product Overview
@@ -29,10 +29,13 @@ A beautiful, mobile-first stats tracker for amateur football teams. **Core promi
 | Match Roster | 0 | done | Per-match roster, pre-selects active players |
 | Player Stats List | 0 | done | Leaderboard sortable by goals/assists/games/MVP, active filter |
 | MVP Voting | 0 | done | Anonymous (crypto.randomUUID), one vote per page session |
-| Stats Goals Mismatch Fix | 0 | not-started | B.1 — P0 bug: Stats page goals ≠ match events |
-| Dev Seed File | 0 | not-started | B.2 — P0 DX: 10 named players + 10 matches, auto-runs on --reset |
-| Roster Collapsed by Default | 0 | not-started | B.3 — P1 UX: Roster section starts collapsed in match detail |
-| Remove Profile Tab | 0 | not-started | B.4 — P1 UX: Remove Profile from bottom nav |
+| Stats Goals Mismatch Fix | 0 | done | B.1 — Migration 010 season backfill + sync mat view refresh |
+| Dev Seed File | 0 | done | B.2 — 10 players + 10 matches, auto-loaded on --reset |
+| Roster Collapsed by Default | 0 | done | B.3 — Collapsible with chevron, shows summary when collapsed |
+| Remove Profile Tab | 0 | done | B.4 — Bottom nav now has 3 tabs (Stats, Matches, Team) |
+| Stats Row Clickable | 0 | done | B.6 — Navigate to player detail on click |
+| Player Detail Season Selector | 0 | done | B.7 — Dropdown with "All seasons" option |
+| Delete Individual Event | 0 | done | B.8 — Delete button (×) on each event with confirmation |
 | Google OAuth | 1 | not-started | Task 0.5 — required before sharing with teammates |
 | Link Auth → Player Profile | 1 | not-started | B.5 — P2: Map email to player record after OAuth |
 | Season Planning | 1 | not-started | — |
