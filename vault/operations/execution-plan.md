@@ -2,8 +2,8 @@
 title: Execution Plan
 type: execution-plan
 current-phase: "Phase 0 — MVP (Bug-fix & polish)"
-last-updated: 2026-04-15
-last-session: 2026-04-15-02
+last-updated: 2026-04-16
+last-session: 2026-04-16-01
 ---
 
 # Execution Plan
@@ -68,6 +68,24 @@ last-session: 2026-04-15-02
 
 ### Previously noted (still open)
 - Google OAuth (task 0.5) — unblocks B.5 and Phase 1 features
+
+## Session 13 Progress (2026-04-16-01)
+Completed:
+- **Auto-calculated home_score**: Berenjeneitor's score now auto-calculated from goal events
+  - Backend: Added `recalculateHomeScore()` helper function in matches.go
+  - Backend: Removed home_score from UpdateMatch handler (now read-only)
+  - Backend: Auto-recalculate after CreateMatchEvent (for goals) and DeleteMatchEvent
+  - Frontend: Made home_score input disabled with muted styling
+  - Frontend: Reload match data after adding/deleting goal events
+  - Migration 014: Backfilled all existing matches' home_score from goal events
+  - Seed data: Removed event_time column from all INSERT statements
+  - Commits: 244ebe8, a9b6899, 5f2545d, cabf74e
+- **Single source of truth**: Refactored to use backend as sole authority for home_score
+  - Removed redundant frontend calculation logic
+  - Frontend now reloads match from backend after goal events
+  - Display shows match.home_score directly from backend
+  - Ensures consistency between match list and match detail views
+  - Commit: cabf74e
 
 ## Session 12 Progress (2026-04-15-02)
 Completed:
