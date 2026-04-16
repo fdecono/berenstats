@@ -98,11 +98,16 @@ export default function MatchDetailPage() {
   const [submittingMvp, setSubmittingMvp] = useState(false)
   const [mvpError, setMvpError]           = useState<string | null>(null)
 
+  const loadMatch = useCallback(async () => {
+    const m = await getMatch(matchId)
+    setMatch(m)
+    setHomeScore(m.home_score)
+    setAwayScore(m.away_score)
+  }, [matchId])
+
   const loadEvents = useCallback(async () => {
     const resp = await getMatchEvents(matchId)
     setEvents(resp.events)
-    // Recalculate home score from goal events
-    setHomeScore(resp.events.filter(e => e.event_type === 'goal').length)
   }, [matchId])
 
   const loadMvp = useCallback(async () => {
@@ -122,8 +127,7 @@ export default function MatchDetailPage() {
           getMatchEvents(matchId),
         ])
         setMatch(m)
-        // home_score calculated from goal events
-        setHomeScore(evResp.events.filter(e => e.event_type === 'goal').length)
+        setHomeScore(m.home_score)
         setAwayScore(m.away_score)
         setEvents(evResp.events)
 
@@ -237,6 +241,10 @@ export default function MatchDetailPage() {
       }
 
       await loadEvents()
+      // Reload match to get updated home_score from backend
+      if (eventType === 'goal') {
+        await loadMatch()
+      }
       closePanel()
     } catch (err) {
       setEventError(err instanceof Error ? err.message : 'Failed to save event')
@@ -271,6 +279,8 @@ export default function MatchDetailPage() {
     try {
       await deleteMatchEvent(matchId, eventId)
       await loadEvents()
+      // Reload match to get updated home_score from backend
+      await loadMatch()
     } catch {
       // silently ignore — user can retry
     } finally {
@@ -357,7 +367,7 @@ export default function MatchDetailPage() {
                 </div>
               ) : (
                 <span className="match-detail__score">
-                  {homeScore}<span className="match-detail__score-separator"> – </span>{match.away_score}
+                  {match.home_score}<span className="match-detail__score-separator"> – </span>{match.away_score}
                 </span>
               )}
             </div>
